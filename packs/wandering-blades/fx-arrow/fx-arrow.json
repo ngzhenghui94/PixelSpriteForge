@@ -1,0 +1,19 @@
+{
+  "image": "fx-arrow.png",
+  "columns": 1,
+  "rows": 1,
+  "anchor": {
+    "x": 16,
+    "y": 4
+  },
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 9,
+      "duration": 100
+    }
+  ],
+  "tags": []
+}

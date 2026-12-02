@@ -1,0 +1,113 @@
+{
+  "image": "items.png",
+  "columns": 4,
+  "rows": 2,
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "duration": 200
+    },
+    {
+      "x": 24,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "duration": 200
+    },
+    {
+      "x": 48,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "duration": 200
+    },
+    {
+      "x": 72,
+      "y": 0,
+      "w": 24,
+      "h": 24,
+      "duration": 200
+    },
+    {
+      "x": 0,
+      "y": 24,
+      "w": 24,
+      "h": 24,
+      "duration": 200
+    },
+    {
+      "x": 24,
+      "y": 24,
+      "w": 24,
+      "h": 24,
+      "duration": 200
+    },
+    {
+      "x": 48,
+      "y": 24,
+      "w": 24,
+      "h": 24,
+      "duration": 200
+    },
+    {
+      "x": 72,
+      "y": 24,
+      "w": 24,
+      "h": 24,
+      "duration": 200
+    }
+  ],
+  "tags": [
+    {
+      "name": "potion",
+      "from": 0,
+      "to": 0,
+      "direction": "forward"
+    },
+    {
+      "name": "coin",
+      "from": 1,
+      "to": 1,
+      "direction": "forward"
+    },
+    {
+      "name": "sword",
+      "from": 2,
+      "to": 2,
+      "direction": "forward"
+    },
+    {
+      "name": "shield",
+      "from": 3,
+      "to": 3,
+      "direction": "forward"
+    },
+    {
+      "name": "key",
+      "from": 4,
+      "to": 4,
+      "direction": "forward"
+    },
+    {
+      "name": "gem",
+      "from": 5,
+      "to": 5,
+      "direction": "forward"
+    },
+    {
+      "name": "heart",
+      "from": 6,
+      "to": 6,
+      "direction": "forward"
+    },
+    {
+      "name": "chest",
+      "from": 7,
+      "to": 7,
+      "direction": "forward"
+    }
+  ]
+}

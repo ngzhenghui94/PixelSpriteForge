@@ -1,0 +1,54 @@
+{
+  "image": "fx-slash.png",
+  "columns": 5,
+  "rows": 1,
+  "anchor": {
+    "x": 32,
+    "y": 32
+  },
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "duration": 50
+    },
+    {
+      "x": 64,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "duration": 50
+    },
+    {
+      "x": 128,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "duration": 50
+    },
+    {
+      "x": 192,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "duration": 50
+    },
+    {
+      "x": 256,
+      "y": 0,
+      "w": 64,
+      "h": 64,
+      "duration": 50
+    }
+  ],
+  "tags": [
+    {
+      "name": "slash",
+      "from": 0,
+      "to": 4,
+      "direction": "forward"
+    }
+  ]
+}

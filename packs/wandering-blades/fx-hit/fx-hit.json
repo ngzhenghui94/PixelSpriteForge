@@ -1,0 +1,47 @@
+{
+  "image": "fx-hit.png",
+  "columns": 4,
+  "rows": 1,
+  "anchor": {
+    "x": 16,
+    "y": 16
+  },
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 50
+    },
+    {
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 50
+    },
+    {
+      "x": 64,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 50
+    },
+    {
+      "x": 96,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 50
+    }
+  ],
+  "tags": [
+    {
+      "name": "hit",
+      "from": 0,
+      "to": 3,
+      "direction": "forward"
+    }
+  ]
+}

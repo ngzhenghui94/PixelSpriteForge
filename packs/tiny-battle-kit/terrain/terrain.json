@@ -1,0 +1,121 @@
+{
+  "image": "terrain.png",
+  "columns": 4,
+  "rows": 3,
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 200
+    },
+    {
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 200
+    },
+    {
+      "x": 64,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 200
+    },
+    {
+      "x": 96,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "duration": 200
+    },
+    {
+      "x": 0,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "duration": 200
+    },
+    {
+      "x": 32,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "duration": 200
+    },
+    {
+      "x": 64,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "duration": 220
+    },
+    {
+      "x": 96,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "duration": 220
+    },
+    {
+      "x": 0,
+      "y": 64,
+      "w": 32,
+      "h": 32,
+      "duration": 220
+    },
+    {
+      "x": 32,
+      "y": 64,
+      "w": 32,
+      "h": 32,
+      "duration": 220
+    }
+  ],
+  "tags": [
+    {
+      "name": "grass",
+      "from": 0,
+      "to": 0,
+      "direction": "forward"
+    },
+    {
+      "name": "flowers",
+      "from": 1,
+      "to": 1,
+      "direction": "forward"
+    },
+    {
+      "name": "dirt",
+      "from": 2,
+      "to": 2,
+      "direction": "forward"
+    },
+    {
+      "name": "sand",
+      "from": 3,
+      "to": 3,
+      "direction": "forward"
+    },
+    {
+      "name": "stone",
+      "from": 4,
+      "to": 4,
+      "direction": "forward"
+    },
+    {
+      "name": "soil",
+      "from": 5,
+      "to": 5,
+      "direction": "forward"
+    },
+    {
+      "name": "water",
+      "from": 6,
+      "to": 9,
+      "direction": "forward"
+    }
+  ]
+}

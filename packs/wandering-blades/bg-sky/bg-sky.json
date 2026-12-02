@@ -1,0 +1,15 @@
+{
+  "image": "bg-sky.png",
+  "columns": 1,
+  "rows": 1,
+  "frames": [
+    {
+      "x": 0,
+      "y": 0,
+      "w": 320,
+      "h": 180,
+      "duration": 100
+    }
+  ],
+  "tags": []
+}
