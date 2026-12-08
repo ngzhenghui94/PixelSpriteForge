@@ -191,6 +191,28 @@ const Core = (() => {
     return new Uint8Array(out);
   }
 
+  // ---- zip, for the editor's "export everything". Stored, not squeezed: PNGs and GIFs are already packed ----
+  const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n; });
+  const crc32 = bytes => { let c = -1; for (const b of bytes) c = CRC[(c ^ b) & 255] ^ c >>> 8; return ~c >>> 0; };
+  function zip(files) { // [{ name, data: Uint8Array }]; names may hold folders, as in "gifs/walk.gif"
+    const u16 = n => [n & 255, n >> 8 & 255], u32 = n => [n & 255, n >> 8 & 255, n >> 16 & 255, n >>> 24], parts = [], dir = [];
+    let at = 0;
+    for (const f of files) {
+      const name = new TextEncoder().encode(f.name);
+      // version 2.0, UTF-8 names, stored, 1 January 1980, checksum, size twice (packed and unpacked are the same), name length, no extra field
+      const meta = [...u16(20), ...u16(0x800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc32(f.data)), ...u32(f.data.length), ...u32(f.data.length), ...u16(name.length), ...u16(0)];
+      parts.push(Uint8Array.from([0x50, 0x4b, 3, 4, ...meta]), name, f.data);
+      dir.push(Uint8Array.from([0x50, 0x4b, 1, 2, ...u16(20), ...meta, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(at)]), name);
+      at += 30 + name.length + f.data.length;
+    }
+    const size = dir.reduce((n, p) => n + p.length, 0);
+    parts.push(...dir, Uint8Array.from([0x50, 0x4b, 5, 6, 0, 0, 0, 0, ...u16(files.length), ...u16(files.length), ...u32(size), ...u32(at), 0, 0]));
+    const out = new Uint8Array(at + size + 22);
+    let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    return out;
+  }
+
   function unlzw(data, min, n) { // the reverse of lzw, for any code size a GIF may use
     const clear = 1 << min, eoi = clear + 1, out = new Uint8Array(n), prefix = new Uint16Array(4096), suffix = new Uint8Array(4096), stack = new Uint8Array(4097);
     let size = min + 1, next = eoi + 1, prev = -1, first = 0, cur = 0, bits = 0, o = 0, i = 0;
@@ -404,6 +426,6 @@ const Core = (() => {
     };
   }
 
-  return { MAX, PALETTE_MAX, DIRS, hexToU32, u32ToHex, line, constrain, rect, ellipse, floodFill, flip, resize, rotate, stretch, outline, corner, tone, shade, paletteText, crop, blit, sheetLayout, tagRows, gif, ungif, composite, scale, removeBackground, shrink, quantize, remap, bounds, timing, tagFrames, tagsInsert, tagsRemove, sheetData, serialize, parseProject };
+  return { MAX, PALETTE_MAX, DIRS, hexToU32, u32ToHex, line, constrain, rect, ellipse, floodFill, flip, resize, rotate, stretch, outline, corner, tone, shade, paletteText, crop, blit, sheetLayout, tagRows, gif, ungif, zip, composite, scale, removeBackground, shrink, quantize, remap, bounds, timing, tagFrames, tagsInsert, tagsRemove, sheetData, serialize, parseProject };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

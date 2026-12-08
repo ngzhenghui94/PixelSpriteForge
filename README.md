@@ -27,7 +27,7 @@ node test.js                                            # tests
 | View | Pinch or Ctrl+wheel zooms at the pointer; hold Space, use the hand tool or the middle button to drag the view. Onion skin shows the frame before in red and the one after in blue. Tile repeats the preview 3 × 3 for seamless tiles. |
 | Sprite menu | Canvas size with an anchor, scale by whole numbers, trim, rotate, flip, outline, replace a colour. |
 | Palette menu | Shades of a colour, palette from the sprite, snap the sprite to the palette, reduce colours, load and save `.hex` (Lospec) and `.gpl` (GIMP) palettes. |
-| Files | Opens projects, pictures, sprite sheets and animated GIFs. Exports PNG, sprite sheets (one row per tag, with JSON) and GIFs. Autosaves in the browser. |
+| Files | Opens projects, pictures, sprite sheets and animated GIFs. Exports PNG, sprite sheets (one row per tag, with JSON) and GIFs, or everything at once as a zip laid out like `forge.js --out`. Autosaves in the browser. |
 
 Press `?` in the editor for every shortcut.
 

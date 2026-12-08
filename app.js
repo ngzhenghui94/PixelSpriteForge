@@ -91,6 +91,7 @@ function render() { // cheap repaint, called on every pointer move
   stage.style.width = doc.w * zoom + 'px'; stage.style.height = doc.h * zoom + 'px';
   $('grid').hidden = !$('showGrid').checked || zoom < 6;
   $('grid').style.backgroundSize = `${zoom}px ${zoom}px`;
+  $('axisX').hidden = !$('mirrorX').checked; $('axisY').hidden = !$('mirrorY').checked; // where the mirror is
   $('selbox').hidden = !sel;
   if (sel) Object.assign($('selbox').style, { left: sel.x * zoom + 'px', top: sel.y * zoom + 'px', width: sel.w * zoom + 'px', height: sel.h * zoom + 'px' });
   $('info').textContent = `${doc.w}×${doc.h}px · frame ${fi + 1}/${doc.frames.length} (${doc.durations[fi]} ms) · ${doc.layers[li].name}${sel ? ` · selection ${sel.w}×${sel.h}` : ''} · zoom ${Math.round(zoom * 100)}%`;
@@ -627,6 +628,25 @@ const acts = {
     const frames = seq.map(i => { const c = frameCanvas(i, v.scale); return new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer); });
     download(fileName(tag ? `-${safe(tag.name)}.gif` : '.gif'), new Blob([Core.gif(frames, doc.w * v.scale, doc.h * v.scale, seq.map(i => doc.durations[i]))], { type: 'image/gif' }));
   },
+  async exportAll() { // the set forge.js --out writes, in one zip: sheet, frame data, the project, and a strip and a GIF per tag
+    const name = safe(doc.name) || 'sprite', n = doc.frames.length, all = doc.frames.map((_, i) => i), big = clamp(Math.floor(192 / Math.max(doc.w, doc.h)), 1, 8); // GIFs enlarged so they are easy to look at
+    const s = Core.tagRows(doc.tags, n, doc.w, doc.h) || Core.sheetLayout(n, n > 8 ? Math.ceil(Math.sqrt(n)) : 0, doc.w, doc.h);
+    if (Math.max(s.width, s.height) > 16384) return alert(`The sheet would be ${s.width}×${s.height}px, more than a picture can hold. Export fewer frames at a time.`);
+    const flat = all.map(i => frameCanvas(i)), scaled = all.map(i => { const c = frameCanvas(i, big); return new Uint32Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer); });
+    const text = t => new TextEncoder().encode(t), gif = seq => Core.gif(seq.map(i => scaled[i]), doc.w * big, doc.h * big, seq.map(i => doc.durations[i]));
+    const sheet = async (seq, l) => {
+      const c = el('canvas', { width: l.width, height: l.height }), ctx = c.getContext('2d');
+      l.frames.forEach((r, i) => ctx.drawImage(flat[seq[i]], r.x, r.y));
+      return new Uint8Array(await (await toBlob(c)).arrayBuffer());
+    };
+    const files = [{ name: `${name}.png`, data: await sheet(all, s) }, { name: `${name}.json`, data: text(JSON.stringify(Core.sheetData(doc, s, `${name}.png`), null, 2)) }, { name: `${name}.psf.json`, data: text(serialize()) }];
+    if (n > 1) files.push({ name: `${name}.gif`, data: gif(all) });
+    for (const t of doc.tags) if (t.to > t.from) {
+      const seq = Core.tagFrames(t), tag = safe(t.name);
+      files.push({ name: `strips/${name}_${tag}.png`, data: await sheet(seq, Core.sheetLayout(seq.length, 0, doc.w, doc.h)) }, { name: `gifs/${name}_${tag}.gif`, data: gif(seq) });
+    }
+    download(`${name}.zip`, new Blob([Core.zip(files)], { type: 'application/zip' }));
+  },
   async newTag() {
     const [a, b] = selFrames(), n = doc.frames.length;
     const v = await ask('New tag (an animation made of these frames)', { name: ['Name', `Tag ${doc.tags.length + 1}`], from: ['First frame', a + 1, 1, n], to: ['Last frame', b + 1, 1, n], dir: ['Direction', 0, Core.DIRS] });
@@ -664,7 +684,7 @@ function keyFor(name) { // the shortcut for an action, as menus and tooltips sho
 // [action, label, hint]; 0 draws a line between groups
 const MENUS = {
   File: [['newDoc', 'New…'], ['generate', 'Generate…'], ['open', 'Open…', 'A project, a picture, a sprite sheet, an animated GIF or a .hex palette. Dropping a file on the window works too'], ['save', 'Save project'], 0,
-    ['exportPng', 'Export frame as PNG…'], ['exportSheet', 'Export sprite sheet…', 'All frames in one PNG, plus JSON frame data'], ['exportGif', 'Export GIF…']],
+    ['exportPng', 'Export frame as PNG…'], ['exportSheet', 'Export sprite sheet…', 'All frames in one PNG, plus JSON frame data'], ['exportGif', 'Export GIF…'], ['exportAll', 'Export everything (.zip)', 'Game-ready in one file: the sprite sheet with one row per tag, its JSON frame data, the project, and a PNG strip and a GIF for every tag']],
   Edit: [['undo', 'Undo'], ['redo', 'Redo'], 0, ['cut', 'Cut'], ['copy', 'Copy'], ['paste', 'Paste'], ['erase', 'Clear', 'Empties the selection, or the whole cel'], 0, ['selectAll', 'Select all'], ['deselect', 'Deselect']],
   Sprite: [['resize', 'Canvas size…'], ['scale', 'Scale…'], ['trim', 'Trim to the drawing', 'Crops away the empty border, looking at every frame'], 0,
     ['rotCW', 'Rotate 90° right'], ['rotCCW', 'Rotate 90° left'], ['flipH', 'Flip ↔', 'The selection, or the whole sprite when nothing is selected'], ['flipV', 'Flip ↕', 'The selection, or the whole sprite when nothing is selected'], 0,
@@ -705,7 +725,7 @@ addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files[0])
 $('duration').onchange = e => { const ms = clamp(Math.round(+e.target.value) || 100, 10, 65535), [a, b] = selFrames(); edit(() => { doc.durations.fill(ms, a, b + 1); }); };
 $('loop').onchange = e => { playTag = +e.target.value; refresh(); };
 $('opacity').oninput = e => { doc.layers[li].opacity = +e.target.value; render(); autosave(); };
-$('showGrid').onchange = $('onion').onchange = $('tile').onchange = render;
+$('showGrid').onchange = $('onion').onchange = $('tile').onchange = $('mirrorX').onchange = $('mirrorY').onchange = render;
 $('file').onchange = e => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ''; };
 const options = (id, items, text = k => k) => $(id).append(...items.map(k => el('option', { value: k, textContent: text(k) })));
 const paletteLabel = k => `${k} (${Presets.palettes[k].length} colours)`;

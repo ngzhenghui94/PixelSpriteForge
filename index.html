@@ -56,7 +56,9 @@ aside select { max-width:100%; }
 #stage, #preview, #timeline canvas, #gen canvas { background:repeating-conic-gradient(#3a3d49 0 25%, #2b2e37 0 50%) 0 0 / 16px 16px; }
 canvas { image-rendering:pixelated; }
 #view { display:block; width:100%; height:100%; }
-#grid, #selbox, #cursor { position:absolute; pointer-events:none; }
+#grid, #selbox, #cursor, #axisX, #axisY { position:absolute; pointer-events:none; }
+#axisX { top:0; bottom:0; left:50%; border-left:1px dashed var(--accent); }
+#axisY { left:0; right:0; top:50%; border-top:1px dashed var(--accent); }
 #cursor { outline:1px solid #fff; box-shadow:inset 0 0 0 1px #000; }
 #grid { inset:0; background-image:linear-gradient(to right,#0007 1px,transparent 1px),linear-gradient(to bottom,#0007 1px,transparent 1px); }
 #selbox { outline:1px dashed #fff; box-shadow:0 0 0 1px #000; }
@@ -143,7 +145,7 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
     <select id="palPreset" aria-label="Palette presets" title="Swap the palette for a well-known one. The drawing keeps its colours (Palette › Snap sprite to palette changes them), and Undo brings the old palette back"><option value="">Palette presets…</option></select>
   </aside>
   <section id="viewport" aria-label="Canvas">
-    <div id="stage"><canvas id="view"></canvas><div id="grid"></div><div id="selbox" hidden></div><div id="cursor" hidden></div></div>
+    <div id="stage"><canvas id="view"></canvas><div id="grid"></div><div id="axisX" hidden></div><div id="axisY" hidden></div><div id="selbox" hidden></div><div id="cursor" hidden></div></div>
   </section>
   <aside>
     <h2>Preview</h2>

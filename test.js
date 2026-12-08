@@ -326,6 +326,16 @@ const kit = require('./draw.js');
     }
   })().catch(err => { console.error(err); process.exitCode = 1; });
 }
+// zip: what the editor's "export everything" writes is a real archive that unzip can check and read back, folders and all
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'psf-zip-')), file = path.join(dir, 'a.zip'), noise = Uint8Array.from({ length: 70000 }, (_, i) => i * 31 % 251);
+  try {
+    fs.writeFileSync(file, Core.zip([{ name: 'héllo.txt', data: new TextEncoder().encode('pixel') }, { name: 'gifs/big.bin', data: noise }]));
+    assert.match(spawnSync('unzip', ['-t', file], { encoding: 'utf8' }).stdout, /No errors detected/);
+    assert.equal(spawnSync('unzip', ['-p', file, 'h*llo.txt'], { encoding: 'utf8' }).stdout, 'pixel');
+    assert.deepEqual([...spawnSync('unzip', ['-p', file, 'gifs/big.bin']).stdout], [...noise]);
+  } finally { fs.rmSync(dir, { recursive: true }); }
+}
 // forge.js with sprite scripts: one script, several sprites, a folder per sprite, then a pack to sell
 const made = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-test-')), in2 = name => path.join(made, name);
 try {
