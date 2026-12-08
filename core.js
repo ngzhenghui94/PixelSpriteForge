@@ -128,6 +128,65 @@ const Core = (() => {
     }
   }
 
+  // ---- selections that are not boxes: { x, y, w, h, mask }, where mask[j * w + i] is set for each selected pixel of the box ----
+  function tight(full, w, h) { // a whole-canvas mask cut down to the box around what it selects; null when that is nothing
+    let x0 = w, x1 = -1, y0 = -1, y1 = 0;
+    for (let i = 0; i < w * h; i++) if (full[i]) { const x = i % w; y1 = i / w | 0; if (y0 < 0) y0 = y1; if (x < x0) x0 = x; if (x > x1) x1 = x; }
+    if (x1 < 0) return null;
+    const r = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }, mask = new Uint8Array(r.w * r.h);
+    for (let j = 0; j < r.h; j++) mask.set(full.subarray((y0 + j) * w + x0, (y0 + j) * w + x0 + r.w), j * r.w);
+    return { ...r, mask };
+  }
+  function wand(px, w, h, x, y, joined) { // the pixels coloured like (x, y): the patch that touches it, or with joined false every one of them
+    const full = new Uint8Array(w * h), target = px[y * w + x], stack = [y * w + x];
+    if (!joined) px.forEach((c, i) => { if (c === target) full[i] = 1; });
+    else while (stack.length) {
+      const i = stack.pop();
+      if (full[i] || px[i] !== target) continue;
+      full[i] = 1;
+      const cx = i % w;
+      if (cx > 0) stack.push(i - 1);
+      if (cx < w - 1) stack.push(i + 1);
+      if (i >= w) stack.push(i - w);
+      if (i < px.length - w) stack.push(i + w);
+    }
+    return tight(full, w, h);
+  }
+  function lasso(points, w, h) { // a freehand outline [{ x, y }, ...] closed back to its start: the pixels it passes over and everything inside
+    if (points.length < 3) return null;
+    const full = new Uint8Array(w * h), mark = (x, y) => { if (x >= 0 && y >= 0 && x < w && y < h) full[y * w + x] = 1; }, next = i => points[(i + 1) % points.length];
+    points.forEach((a, i) => line(a.x, a.y, next(i).x, next(i).y, mark));
+    for (let y = 0; y < h; y++) { // inside: between the 1st and 2nd crossing of each row, the 3rd and 4th, and so on
+      const xs = [];
+      points.forEach((a, i) => { const b = next(i); if ((a.y <= y) !== (b.y <= y)) xs.push(a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x)); });
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2) for (let x = Math.max(0, Math.ceil(xs[k])); x <= Math.min(w - 1, Math.floor(xs[k + 1])); x++) full[y * w + x] = 1;
+    }
+    return tight(full, w, h);
+  }
+  function invert(sel, w, h) { // everything on the canvas that is not selected
+    const full = new Uint8Array(w * h).fill(1);
+    for (let j = 0; j < sel.h; j++) for (let i = 0; i < sel.w; i++) {
+      const x = sel.x + i, y = sel.y + j;
+      if (x >= 0 && y >= 0 && x < w && y < h && (!sel.mask || sel.mask[j * sel.w + i])) full[y * w + x] = 0;
+    }
+    return tight(full, w, h);
+  }
+  function edges(sel) { // a selection's outline as an SVG path in pixel units, one stroke per straight stretch
+    if (!sel.mask) return `M${sel.x} ${sel.y}h${sel.w}v${sel.h}h${-sel.w}z`;
+    const on = (i, j) => i >= 0 && j >= 0 && i < sel.w && j < sel.h && !!sel.mask[j * sel.w + i], d = [];
+    const runs = (outer, inner, edge, cmd) => { // edge(a, b): does the outline pass here; cmd(a, from, length): the stroke for one run
+      for (let a = 0; a <= outer; a++) for (let b = 0, from = -1; b <= inner; b++) {
+        const hit = b < inner && edge(a, b);
+        if (hit && from < 0) from = b;
+        if (!hit && from >= 0) { d.push(cmd(a, from, b - from)); from = -1; }
+      }
+    };
+    runs(sel.h, sel.w, (j, i) => on(i, j) !== on(i, j - 1), (j, i, n) => `M${sel.x + i} ${sel.y + j}h${n}`);
+    runs(sel.w, sel.h, (i, j) => on(i, j) !== on(i - 1, j), (i, j, n) => `M${sel.x + i} ${sel.y + j}v${n}`);
+    return d.join('');
+  }
+
   function sheetLayout(count, cols, w, h) { // cols <= 0 means one row
     cols = Math.min(count, cols > 0 ? cols : count);
     const rows = Math.ceil(count / cols);
@@ -426,6 +485,6 @@ const Core = (() => {
     };
   }
 
-  return { MAX, PALETTE_MAX, DIRS, hexToU32, u32ToHex, line, constrain, rect, ellipse, floodFill, flip, resize, rotate, stretch, outline, corner, tone, shade, paletteText, crop, blit, sheetLayout, tagRows, gif, ungif, zip, composite, scale, removeBackground, shrink, quantize, remap, bounds, timing, tagFrames, tagsInsert, tagsRemove, sheetData, serialize, parseProject };
+  return { MAX, PALETTE_MAX, DIRS, hexToU32, u32ToHex, line, constrain, rect, ellipse, floodFill, flip, resize, rotate, stretch, outline, corner, tone, shade, paletteText, crop, blit, wand, lasso, invert, edges, sheetLayout, tagRows, gif, ungif, zip, composite, scale, removeBackground, shrink, quantize, remap, bounds, timing, tagFrames, tagsInsert, tagsRemove, sheetData, serialize, parseProject };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

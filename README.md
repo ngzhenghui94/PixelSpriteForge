@@ -23,9 +23,9 @@ node test.js                                            # tests
 | | |
 |---|---|
 | Draw | Pencil (pixel-perfect: no doubled corners), eraser, fill (Shift recolours every pixel of that colour), shade (left lightens, right darkens), line, rectangle, ellipse; brush size, dither, mirror. Right-click uses the secondary colour, Alt-click picks one. |
-| Select | Box select, move, cut/copy/paste, arrow keys nudge. Drawing and filling stay inside the selection. |
+| Select | Box, lasso and magic wand (Shift: every pixel of that colour), invert, move, cut/copy/paste, arrow keys nudge. Drawing, filling and shading stay inside the selection. |
 | View | Pinch or Ctrl+wheel zooms at the pointer; hold Space, use the hand tool or the middle button to drag the view. Onion skin shows the frame before in red and the one after in blue. Tile repeats the preview 3 × 3 for seamless tiles. |
-| Sprite menu | Canvas size with an anchor, scale by whole numbers, trim, rotate, flip, outline, replace a colour. |
+| Sprite menu | Canvas size with an anchor, trim, outline, replace a colour. Scale by whole numbers, rotate and flip work on the selection, or on the whole sprite when nothing is selected. |
 | Palette menu | Shades of a colour, palette from the sprite, snap the sprite to the palette, reduce colours, load and save `.hex` (Lospec) and `.gpl` (GIMP) palettes. |
 | Files | Opens projects, pictures, sprite sheets and animated GIFs. Exports PNG, sprite sheets (one row per tag, with JSON) and GIFs, or everything at once as a zip laid out like `forge.js --out`. Autosaves in the browser. |
 

@@ -141,6 +141,22 @@ assert.deepEqual(Core.bounds(new Uint32Array(6), 3, 2), { x: 0, y: 0, w: 3, h: 2
   assert.deepEqual([...Core.stretch(Core.stretch(p, 3, 2, 6, 4), 6, 4, 3, 2)], [...p]);
   assert.deepEqual([...Core.outline(dot, 3, 3, BLUE)], [0, BLUE, 0, BLUE, RED, BLUE, 0, BLUE, 0]);
 }
+// wand, lasso and invert: selections that are not boxes carry a mask of the pixels they hold
+{
+  const R = RED, B = BLUE, px = Uint32Array.of(R, R, 0, R,  R, 0, 0, 0,  0, 0, B, R), bits = s => s && [s.x, s.y, s.w, s.h, [...s.mask].join('')]; // 4x3
+  assert.deepEqual(bits(Core.wand(px, 4, 3, 0, 0, true)), [0, 0, 2, 2, '1110']); // the red patch in the corner, not the red pixels elsewhere
+  assert.deepEqual(bits(Core.wand(px, 4, 3, 0, 0, false)), [0, 0, 4, 3, '110110000001']);
+  assert.deepEqual(bits(Core.invert(Core.wand(px, 4, 3, 0, 0, false), 4, 3)), [0, 0, 4, 3, '001001111110']);
+  assert.deepEqual(bits(Core.invert({ x: 1, y: 0, w: 3, h: 3 }, 4, 3)), [0, 0, 1, 3, '111']); // a box has no mask: all of it is selected
+  assert.equal(Core.invert({ x: -5, y: -5, w: 20, h: 20 }, 4, 3), null);
+  // a triangle drawn with three points: its outline and its inside, and nothing past the canvas edge
+  assert.deepEqual(bits(Core.lasso([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 0, y: 4 }], 5, 5)), [0, 0, 5, 5, '1111111110111001100010000']);
+  assert.deepEqual(bits(Core.lasso([{ x: -9, y: -9 }, { x: 9, y: -9 }, { x: 9, y: 9 }, { x: -9, y: 9 }], 3, 2)), [0, 0, 3, 2, '111111']);
+  assert.equal(Core.lasso([{ x: 1, y: 1 }, { x: 2, y: 2 }], 5, 5), null);
+  // outlines: a box is one closed stroke; an L-shaped mask gets a stroke per straight stretch
+  assert.equal(Core.edges({ x: 2, y: 1, w: 3, h: 2 }), 'M2 1h3v2h-3z');
+  assert.equal(Core.edges({ x: 0, y: 0, w: 2, h: 2, mask: Uint8Array.of(1, 1, 1, 0) }), 'M0 0h2M1 1h1M0 2h1M0 0v2M1 1v1M2 0v1');
+}
 // pixel-perfect: only the elbow of an L comes out again, never a point on a straight or diagonal run
 assert.deepEqual([Core.corner({ x: 0, y: 0 }, { x: 0, y: 1 }, 1, 1), Core.corner({ x: 0, y: 0 }, { x: 1, y: 0 }, 1, 1), Core.corner({ x: 0, y: 0 }, { x: 1, y: 1 }, 2, 2), Core.corner({ x: 0, y: 0 }, { x: 1, y: 0 }, 2, 0), Core.corner(undefined, { x: 0, y: 0 }, 1, 1)], [true, true, false, false, false]);
 // shade tool: lighter is lighter and darker darker, see-through pixels keep their transparency, and nothing is drawn where nothing was

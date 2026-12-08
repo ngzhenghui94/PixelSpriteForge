@@ -17,6 +17,8 @@ const TOOLS = [
   ['rect', 'M2.5 3.5h11v9h-11z', 'R', 'hold Shift for a square'],
   ['ellipse', 'M2.5 8a5.5 4.5 0 1 0 11 0a5.5 4.5 0 1 0-11 0', 'O', 'hold Shift for a circle'],
   ['picker', 'M11 1.8l3.2 3.2-2.2 2.2-3.2-3.2z M9.5 4.5l-6.2 6.2-.8 2.8 2.8-.8 6.2-6.2', 'I'],
+  ['wand', 'M2.5 13.5L9 7 M11.5 1.5v3 M10 3h3 M13.5 7v2.4 M12.3 8.2h2.4 M6 2.5v2 M5 3.5h2', 'W', 'selects the patch of one colour you click; hold Shift for every pixel of that colour. Then draw, fill, shade or move only inside it'],
+  ['lasso', 'M8 2.5c3.3 0 6 1.6 6 3.7s-2.7 3.8-6 3.8-6-1.7-6-3.8 2.7-3.7 6-3.7z M5 9.6c-.8.6-1 1.6-.3 2.2.8.7 2 .2 2-.8 M6 11.5c0 1.2-.6 2-2 2.5', 'Q', 'draw around what you want selected; drag inside the selection to move it'],
   ['select', 'M2.5 4.5v-2h2 M7 2.5h2 M11.5 2.5h2v2 M13.5 7v2 M13.5 11.5v2h-2 M9 13.5H7 M4.5 13.5h-2v-2 M2.5 9V7', 'M', 'drag inside the box to move it, or nudge it with the arrow keys'],
   ['move', 'M8 1.5v13 M1.5 8h13 M6 3.5l2-2 2 2 M6 12.5l2 2 2-2 M3.5 6l-2 2 2 2 M12.5 6l2 2-2 2', 'V', 'moves the selection, or the whole layer'],
   ['pan', 'M5.5 8.5V4a1 1 0 0 1 2 0v3.5 M7.5 7V3a1 1 0 0 1 2 0v4 M9.5 7.5V4a1 1 0 0 1 2 0v4.5 M11.5 8V6a1 1 0 0 1 2 0v4c0 2.5-1.8 4.5-4.3 4.5-2 0-3-.8-4-2.5L3 9.6a1 1 0 0 1 1.6-1.1l.9 1.2', 'H', 'drags the view. Holding Space or the middle mouse button does the same with any tool'],
@@ -27,6 +29,7 @@ const view = $('view'), vctx = view.getContext('2d'), stage = $('stage'), dlg = 
 const tmp = document.createElement('canvas'), tctx = tmp.getContext('2d'), gctx = document.createElement('canvas').getContext('2d'); // scratch canvases: one cel, one onion-skin ghost
 const colors = [Core.hexToU32('#000000'), Core.hexToU32('#ffffff')], undo = [], redo = [];
 let doc, fi = 0, li = 0, tool = 'pencil', zoom = 12, sel = null, floating = null, clip = null, drag = null, timer = 0, playing = false, fitted = 0, saveTimer = 0;
+let shownSel = null; // the selection whose outline is on screen, so the outline is only worked out again when the selection changes
 let spaceHeld = false, spaceUsed = false; // Space held down drags the view; let go without dragging and it plays instead
 let range = null, playTag = -1, cell = null; // shift-clicked frame range {a, b}; tag chosen in Loop (-1 = all frames); timeline cell being drawn on
 
@@ -92,8 +95,9 @@ function render() { // cheap repaint, called on every pointer move
   $('grid').hidden = !$('showGrid').checked || zoom < 6;
   $('grid').style.backgroundSize = `${zoom}px ${zoom}px`;
   $('axisX').hidden = !$('mirrorX').checked; $('axisY').hidden = !$('mirrorY').checked; // where the mirror is
-  $('selbox').hidden = !sel;
-  if (sel) Object.assign($('selbox').style, { left: sel.x * zoom + 'px', top: sel.y * zoom + 'px', width: sel.w * zoom + 'px', height: sel.h * zoom + 'px' });
+  $('selbox').toggleAttribute('hidden', !sel); // an SVG element has no .hidden of its own
+  if (sel && sel !== shownSel) { $('selbox').setAttribute('viewBox', `0 0 ${doc.w} ${doc.h}`); for (const path of $('selbox').children) path.setAttribute('d', Core.edges(sel)); }
+  shownSel = sel;
   $('info').textContent = `${doc.w}×${doc.h}px · frame ${fi + 1}/${doc.frames.length} (${doc.durations[fi]} ms) · ${doc.layers[li].name}${sel ? ` · selection ${sel.w}×${sel.h}` : ''} · zoom ${Math.round(zoom * 100)}%`;
 }
 function refresh() { // full UI rebuild, called after every finished edit
@@ -161,19 +165,22 @@ function setTool(t) { tool = stage.dataset.tool = t; for (const b of $('tools').
 function setSel(r) { sel = r; floating = null; }
 
 // ---- selection: copy, paste, move ----
-function region() { // the selection clipped to the canvas, or the whole canvas
+function region() { // the selection clipped to the canvas, or the whole canvas. A wand or lasso selection also has a mask of which pixels in that box count
   if (!sel) return { x: 0, y: 0, w: doc.w, h: doc.h };
-  const x = Math.max(0, sel.x), y = Math.max(0, sel.y);
-  return { x, y, w: Math.max(0, Math.min(doc.w, sel.x + sel.w) - x), h: Math.max(0, Math.min(doc.h, sel.y + sel.h) - y) };
+  const x = Math.max(0, sel.x), y = Math.max(0, sel.y), r = { x, y, w: Math.max(0, Math.min(doc.w, sel.x + sel.w) - x), h: Math.max(0, Math.min(doc.h, sel.y + sel.h) - y) };
+  if (sel.mask) r.mask = Core.crop(sel.mask, sel.w, { x: x - sel.x, y: y - sel.y, w: r.w, h: r.h });
+  return r;
 }
-const wipe = (px, r) => { for (let y = r.y; y < r.y + r.h; y++) px.fill(0, y * doc.w + r.x, y * doc.w + r.x + r.w); };
-const putRows = (px, part, r) => { for (let j = 0; j < r.h; j++) px.set(part.subarray(j * r.w, (j + 1) * r.w), (r.y + j) * doc.w + r.x); }; // the reverse of Core.crop
-const within = (p, r) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
+const within = (p, r) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h && (!r.mask || !!r.mask[(p.y - r.y) * r.w + p.x - r.x]);
+const eachIn = (r, fn) => { for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) if (!r.mask || r.mask[j * r.w + i]) fn((r.y + j) * doc.w + r.x + i, j * r.w + i); }; // fn(place in the cel, place in the box)
+const wipe = (px, r) => eachIn(r, i => { px[i] = 0; });
+const grab = (px, r) => { const part = new Uint32Array(r.w * r.h); eachIn(r, (i, k) => { part[k] = px[i]; }); return part; }; // the selected pixels, empty where the box is not selected
+const putRows = (px, part, r) => eachIn(r, (i, k) => { px[i] = part[k]; });
 // Moved or pasted pixels float above `base` so repeated moves do not eat what is underneath.
 // The float is stale as soon as anything else replaces the cel, which the identity check catches.
 function lift() {
   if (floating && floating.cel === cur()) return;
-  const r = region(), base = cur().slice(), buf = Core.crop(base, doc.w, r);
+  const r = region(), base = cur().slice(), buf = grab(base, r);
   wipe(base, r);
   floating = { base, buf, ...r, cel: cur() };
 }
@@ -181,7 +188,7 @@ function place() {
   const px = floating.base.slice();
   Core.blit(px, doc.w, doc.h, floating.buf, floating.w, floating.h, floating.x, floating.y);
   floating.cel = setCur(px);
-  if (sel) sel = { x: floating.x, y: floating.y, w: floating.w, h: floating.h };
+  if (sel) sel = { x: floating.x, y: floating.y, w: floating.w, h: floating.h, ...(floating.mask && { mask: floating.mask }) };
 }
 
 // ---- pointer tools ----
@@ -191,7 +198,7 @@ function pos(e) { // pixel under the pointer, allowed a little outside so shapes
 }
 const brushSize = () => clamp(Math.round(+$('size').value) || 1, 1, 16);
 function hover(p) { // outline the pixels the next click would touch
-  const s = ['select', 'move', 'pan'].includes(tool) ? 0 : ['fill', 'picker'].includes(tool) ? 1 : brushSize(), o = s >> 1;
+  const s = ['select', 'lasso', 'move', 'pan'].includes(tool) ? 0 : ['fill', 'picker', 'wand'].includes(tool) ? 1 : brushSize(), o = s >> 1;
   $('cursor').hidden = !s;
   Object.assign($('cursor').style, { left: (p.x - o) * zoom + 'px', top: (p.y - o) * zoom + 'px', width: s * zoom + 'px', height: s * zoom + 'px' });
   $('coords').textContent = `· x ${p.x}, y ${p.y}`;
@@ -210,9 +217,10 @@ stage.addEventListener('pointerdown', e => {
     const v = $('viewport'), sx = v.scrollLeft + e.clientX, sy = v.scrollTop + e.clientY;
     stage.setPointerCapture(e.pointerId); spaceUsed = true;
     drag = (q, shift, m) => { v.scrollLeft = sx - m.clientX; v.scrollTop = sy - m.clientY; };
-    drag.pan = true; // nothing was edited, so letting go needs no refresh
+    drag.quiet = true; // nothing was edited, so letting go needs no refresh
     return;
   }
+  if (t === 'wand') { setSel(inside ? Core.wand(cur(), doc.w, doc.h, p.x, p.y, !e.shiftKey) : null); return render(); }
   if (t === 'picker') {
     for (let l = doc.layers.length - 1; inside && l >= 0; l--) {
       const c = doc.frames[fi][l][p.y * doc.w + p.x];
@@ -231,12 +239,17 @@ stage.addEventListener('pointerdown', e => {
     return;
   }
   stage.setPointerCapture(e.pointerId);
-  if (t === 'move' || (t === 'select' && sel && p.x >= sel.x && p.y >= sel.y && p.x < sel.x + sel.w && p.y < sel.y + sel.h)) {
+  if (t === 'move' || (['select', 'lasso'].includes(t) && sel && within(p, sel))) {
     let ox, oy, moved = false;
     drag = q => {
       if (!moved) { commit(); lift(); ({ x: ox, y: oy } = floating); moved = true; }
       floating.x = ox + q.x - p.x; floating.y = oy + q.y - p.y; place();
     };
+  } else if (t === 'lasso') {
+    const pts = [p];
+    setSel(null); // a plain click deselects
+    drag = q => { pts.push(q); setSel(Core.lasso(pts, doc.w, doc.h)); };
+    drag.quiet = true;
   } else if (t === 'select') {
     setSel(null); // a plain click deselects
     drag = q => {
@@ -265,9 +278,9 @@ stage.addEventListener('pointerdown', e => {
   }
   render();
 });
-stage.addEventListener('pointermove', e => { const p = pos(e); hover(p); if (drag) { drag(p, e.shiftKey, e); if (!drag.pan) render(); } });
+stage.addEventListener('pointermove', e => { const p = pos(e); hover(p); if (drag) { drag(p, e.shiftKey, e); render(); } });
 stage.addEventListener('pointerleave', () => { $('cursor').hidden = true; $('coords').textContent = ''; });
-for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { if (drag) { const { pan } = drag; drag = null; if (!pan) refresh(); } });
+for (const type of ['pointerup', 'pointercancel']) stage.addEventListener(type, () => { if (drag) { const { quiet } = drag; drag = null; if (!quiet) refresh(); } });
 stage.addEventListener('contextmenu', e => e.preventDefault());
 
 // ---- edits (undoable) ----
@@ -281,12 +294,20 @@ function reframe(nw, nh, ox, oy) { // a new canvas size with the drawing moved b
   if (doc.anchor) doc.anchor = { x: clamp(doc.anchor.x + ox, 0, nw), y: clamp(doc.anchor.y + oy, 0, nh) };
   doc.w = nw; doc.h = nh; setSel(null);
 }
-function turn(cw) { const { w, h } = doc; everyCel(c => Core.rotate(c, w, h, cw)); doc.w = h; doc.h = w; delete doc.anchor; setSel(null); }
-function flip(horizontal) { // the selected part of this cel, or with nothing selected the whole sprite: every frame and layer
-  if (!sel) return everyCel(c => Core.flip(c, doc.w, doc.h, horizontal));
-  const r = region(), px = cur().slice();
-  putRows(px, Core.flip(Core.crop(px, doc.w, r), r.w, r.h, horizontal), r); setCur(px);
+// Flip, Rotate and Scale work on the selected part of this cel, or with nothing selected on the whole sprite: every frame and layer.
+function reshape(fn) { // the selection is lifted, goes through fn(pixels, w, h) -> [pixels, w, h] with its mask, and lands centred on where it was
+  lift();
+  const f = floating, [buf, w, h] = fn(f.buf, f.w, f.h);
+  if (f.mask) f.mask = fn(f.mask, f.w, f.h)[0];
+  Object.assign(f, { buf, x: f.x + (f.w - w >> 1), y: f.y + (f.h - h >> 1), w, h });
+  place();
 }
+function turn(cw) {
+  if (sel) return reshape((b, w, h) => [Core.rotate(b, w, h, cw), h, w]);
+  const { w, h } = doc;
+  everyCel(c => Core.rotate(c, w, h, cw)); doc.w = h; doc.h = w; delete doc.anchor;
+}
+function flip(horizontal) { if (sel) reshape((b, w, h) => [Core.flip(b, w, h, horizontal), w, h]); else everyCel(c => Core.flip(c, doc.w, doc.h, horizontal)); }
 const usedColours = px => { const seen = new Set(); for (const c of px) if (c >>> 24) seen.add((c | 0xff000000) >>> 0); return [...seen].map(Core.u32ToHex); };
 const ops = {
   addFrame() { doc.frames.splice(fi + 1, 0, doc.layers.map(blank)); grow(); },
@@ -577,9 +598,10 @@ const acts = {
     if (v) edit(() => reframe(v.w, v.h, [0, v.w - doc.w >> 1, v.w - doc.w][v.at % 3], [0, v.h - doc.h >> 1, v.h - doc.h][v.at / 3 | 0]));
   },
   async scale() { // whole pixels only, so nothing blurs
-    const by = [2, 3, 4, 1 / 2, 1 / 3, 1 / 4], v = await ask(`Scale sprite (now ${doc.w}×${doc.h}px)`, { by: ['Size', 0, ['× 2', '× 3', '× 4', '÷ 2', '÷ 3', '÷ 4']] });
-    if (!v) return;
-    const k = by[v.by], nw = Math.max(1, Math.round(doc.w * k)), nh = Math.max(1, Math.round(doc.h * k));
+    const by = [2, 3, 4, 1 / 2, 1 / 3, 1 / 4], was = sel ? region() : doc, v = await ask(`Scale the ${sel ? 'selection' : 'sprite'} (now ${was.w}×${was.h}px)`, { by: ['Size', 0, ['× 2', '× 3', '× 4', '÷ 2', '÷ 3', '÷ 4']] });
+    if (!v || !was.w * was.h) return;
+    const k = by[v.by], nw = Math.max(1, Math.round(was.w * k)), nh = Math.max(1, Math.round(was.h * k));
+    if (sel) return edit(() => reshape((b, w, h) => [Core.stretch(b, w, h, nw, nh), nw, nh]));
     if (Math.max(nw, nh) > MAX) return alert(`That would be ${nw}×${nh}px, and the largest canvas is ${MAX}px. To export bigger, use the Scale box in the export windows.`);
     edit(() => { everyCel(c => Core.stretch(c, doc.w, doc.h, nw, nh)); if (doc.anchor) doc.anchor = { x: Math.round(doc.anchor.x * k), y: Math.round(doc.anchor.y * k) }; doc.w = nw; doc.h = nh; setSel(null); });
   },
@@ -658,7 +680,8 @@ const acts = {
     const v = await ask(`Edit tag “${t.name}”`, { name: ['Name', t.name], from: ['First frame', t.from + 1, 1, n], to: ['Last frame', t.to + 1, 1, n], dir: ['Direction', Core.DIRS.indexOf(t.direction), Core.DIRS], del: ['Delete this tag', false] });
     if (v) edit(() => { if (v.del) { doc.tags.splice(i, 1); playTag = -1; } else doc.tags[i] = tagFrom(v); });
   },
-  copy() { const r = region(); if (r.w * r.h) clip = { buf: Core.crop(cur(), doc.w, r), w: r.w, h: r.h }; },
+  copy() { const r = region(); if (r.w * r.h) clip = { buf: grab(cur(), r), w: r.w, h: r.h }; },
+  invert() { if (sel) { setSel(Core.invert(sel, doc.w, doc.h)); render(); } },
   selectAll() { setSel({ x: 0, y: 0, w: doc.w, h: doc.h }); setTool('select'); render(); },
   deselect() { setSel(null); render(); },
   swap() { const [a, b] = colors; setColor(0, b); setColor(1, a); },
@@ -674,7 +697,7 @@ const acts = {
 function run(name) { if (ops[name]) edit(ops[name]); else if (acts[name]) acts[name](); else setTool(name); }
 
 // ---- wiring ----
-const MOD_KEYS = { z: 'undo', y: 'redo', c: 'copy', x: 'cut', v: 'paste', a: 'selectAll', s: 'save' };
+const MOD_KEYS = { z: 'undo', y: 'redo', c: 'copy', x: 'cut', v: 'paste', a: 'selectAll', i: 'invert', s: 'save' };
 const KEYS = { delete: 'erase', backspace: 'erase', escape: 'deselect', arrowleft: 'prevFrame', arrowright: 'nextFrame', ' ': 'play', x: 'swap', '[': 'smaller', ']': 'bigger', '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', 0: 'fit', '?': 'keys' };
 for (const [id, , key] of TOOLS) KEYS[key.toLowerCase()] = id;
 function keyFor(name) { // the shortcut for an action, as menus and tooltips show it
@@ -682,12 +705,14 @@ function keyFor(name) { // the shortcut for an action, as menus and tooltips sho
   return name === 'redo' ? (MAC ? '⇧⌘Z' : 'Ctrl+Shift+Z') : m ? (MAC ? '⌘' : 'Ctrl+') + m.toUpperCase() : k ? { ' ': 'Space', delete: 'Del', escape: 'Esc' }[k] || k.toUpperCase() : '';
 }
 // [action, label, hint]; 0 draws a line between groups
+const PART = 'The selection, or the whole sprite when nothing is selected';
 const MENUS = {
   File: [['newDoc', 'New…'], ['generate', 'Generate…'], ['open', 'Open…', 'A project, a picture, a sprite sheet, an animated GIF or a .hex palette. Dropping a file on the window works too'], ['save', 'Save project'], 0,
     ['exportPng', 'Export frame as PNG…'], ['exportSheet', 'Export sprite sheet…', 'All frames in one PNG, plus JSON frame data'], ['exportGif', 'Export GIF…'], ['exportAll', 'Export everything (.zip)', 'Game-ready in one file: the sprite sheet with one row per tag, its JSON frame data, the project, and a PNG strip and a GIF for every tag']],
-  Edit: [['undo', 'Undo'], ['redo', 'Redo'], 0, ['cut', 'Cut'], ['copy', 'Copy'], ['paste', 'Paste'], ['erase', 'Clear', 'Empties the selection, or the whole cel'], 0, ['selectAll', 'Select all'], ['deselect', 'Deselect']],
-  Sprite: [['resize', 'Canvas size…'], ['scale', 'Scale…'], ['trim', 'Trim to the drawing', 'Crops away the empty border, looking at every frame'], 0,
-    ['rotCW', 'Rotate 90° right'], ['rotCCW', 'Rotate 90° left'], ['flipH', 'Flip ↔', 'The selection, or the whole sprite when nothing is selected'], ['flipV', 'Flip ↕', 'The selection, or the whole sprite when nothing is selected'], 0,
+  Edit: [['undo', 'Undo'], ['redo', 'Redo'], 0, ['cut', 'Cut'], ['copy', 'Copy'], ['paste', 'Paste'], ['erase', 'Clear', 'Empties the selection, or the whole cel'], 0, ['selectAll', 'Select all'], ['deselect', 'Deselect'], ['invert', 'Invert selection', 'Selects everything that is not selected now']],
+  // Scale, Rotate and Flip share one rule, so they share one hint
+  Sprite: [['resize', 'Canvas size…'], ['scale', 'Scale…', PART], ['trim', 'Trim to the drawing', 'Crops away the empty border, looking at every frame'], 0,
+    ['rotCW', 'Rotate 90° right', PART], ['rotCCW', 'Rotate 90° left', PART], ['flipH', 'Flip ↔', PART], ['flipV', 'Flip ↕', PART], 0,
     ['outline', 'Outline this cel', 'A one-pixel line in the primary colour around what is drawn on this layer of this frame'], ['replaceColour', 'Replace primary with secondary', 'Every pixel of the primary colour, on every frame and layer, becomes the secondary colour']],
   Palette: [['addColor', 'Add the primary colour'], ['palRamp', 'Add shades of the primary colour', 'Two shadows and two lights, hue-shifted the way hand-picked ramps are'], 0,
     ['palFromSprite', 'Palette from the sprite', 'Replaces the palette with the colours the sprite uses'], ['palSnap', 'Snap sprite to palette', 'Moves every pixel to the nearest palette colour'], ['palReduce', 'Reduce colours…'], 0,
