@@ -91,10 +91,19 @@ class Art {
   bevel(light, dark) { // light the top-left edges and shade the bottom-right ones, which makes a flat shape look solid
     return this.each((c, x, y, has) => { if (!c) return; const lit = !has(0, -1) || !has(-1, 0), shaded = !has(0, 1) || !has(1, 0); if (lit !== shaded) return lit ? light || tone(c, 1) : dark || tone(c, -1); });
   }
-  outline(c) { // a one-pixel line around everything; without a colour each bit of line is a dark shade of what it touches, which reads softer than black
+  outline(c, ink = 0.6) { // a one-pixel line around everything; without a colour each bit of line is a dark shade of what it touches, which reads softer than black. ink: 0..1, how close to black (0.85 is crisp and bold)
     return this.each((mine, x, y, has) => {
       if (mine) return;
-      for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) if (has(dx, dy)) return c || mix(tone(Core.u32ToHex(this.at(x + dx, y + dy)), -2), '#1a1626', 0.6);
+      for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) if (has(dx, dy)) return c || mix(tone(Core.u32ToHex(this.at(x + dx, y + dy)), -2), '#1a1626', ink);
+    });
+  }
+  cleanup(near = 70) { // stray pixels: one surrounded on all four sides by a single similar colour joins it. Strong contrasts (an eye on a face) stay.
+    return this.each((c, x, y, has) => {
+      if (!c || ![[0, 1], [1, 0], [0, -1], [-1, 0]].every(([dx, dy]) => has(dx, dy))) return;
+      const around = [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([dx, dy]) => this.at(x + dx, y + dy)), mine = u32(c);
+      if (around.includes(mine)) return;
+      const most = around.find(v => around.filter(w => w === v).length >= 3), gap = v => Math.hypot(...[0, 8, 16].map(s => ((v >>> s) & 255) - ((mine >>> s) & 255)));
+      if (most !== undefined && gap(most) < near) return Core.u32ToHex(most);
     });
   }
   recolour(fn) { return this.each(c => c ? fn(c) : undefined); } // for example a => '#ffffff' for a hit flash

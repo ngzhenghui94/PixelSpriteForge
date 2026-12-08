@@ -238,6 +238,58 @@ const kit = require('./draw.js');
   assert.deepEqual([d.w, d.durations, d.tags, d.anchor, Core.u32ToHex(d.frames[0][0][5]), d.palette.length], [4, [90, 50, 70], [{ name: 'blink', from: 1, to: 2, direction: 'forward' }], { x: 2, y: 3 }, '#ff004d', 16]); // snapped to the named palette
 }
 
+// the rest of the kit: the skeleton rig and its motions, tilesets that join, editing, palettes, the UI font
+{
+  const r = kit.rig({ height: 40, weapon: 'sword' }), low = pose => Math.min(...Object.values(r.bones(pose).J).map(v => v[2]));
+  for (const name of ['idle', 'walk', 'run', 'death', 'kick', 'hurt']) { // standing, walking or lying down, the body rests on the ground (joints sit their radius above it)
+    const m = kit.motion(name);
+    for (let i = 0; i < m.frames; i++) if (!m.pose(i).lift) assert.ok(low(m.pose(i)) > 0 && low(m.pose(i)) < 2.5, `${name} frame ${i}`);
+  }
+  const lying = r.bones(kit.motion('death').pose(5)).J;
+  assert.ok(lying.head[0] > lying.ankleR[0] + 20 && lying.head[2] < 6 && lying.root[2] < 6); // the death ends face down, head forward of the feet
+  const m = kit.motion('a quick heavy overhead slash, 8 frames');
+  assert.deepEqual([m.name, m.frames, m.ms.length, kit.motion('sneak').name, kit.motion('he dies').name], ['slash', 8, 8, 'walk', 'death']);
+  assert.ok(kit.motion('slow slash').ms[0] > kit.motion('slash').ms[0] && kit.motion('fast walk').ms[0] < kit.motion('walk').ms[0]);
+  assert.throws(() => kit.motion('juggle'), /no motion in "juggle"/);
+  const sheet = r.sheet({ name: 'k', anims: ['idle', 'attack=slash'], dirs: 8 }).doc();
+  assert.deepEqual([sheet.tags.length, sheet.tags[8].name, sheet.frames.length], [16, 'attack_E', 8 * 4 + 8 * 6]);
+  assert.ok(sheet.frames.every(f => f[0].some(c => c)) && sheet.anchor.y < sheet.h); // nothing drawn outside the cell
+
+  // guns: the arms are solved so both hands reach the gun, firing lights the muzzle, and a roster shares one cell
+  const gunner = kit.rig({ height: 40, weapon: 'rifle', style: 'bold' }), aimed = gunner.bones(gunner.hold(kit.motion('shoot').pose(1)));
+  assert.ok(Math.hypot(...aimed.J.handR.map((v, i) => v - aimed.J.chest[i])) < 9, 'hand near the chest, holding the stock'); // unsolved arms would hang at the sides
+  const fired = (p, d = 'E') => { const a = new kit.Art(120, 120); gunner.draw(a, p, { dir: d, view: 'low', at: [50, 90] }); return gunner.effects(a, p, { dir: d, view: 'low', at: [50, 90] }); };
+  const lit = a => [...a.data].filter(c => (c & 255) > 230 && (c >> 8 & 255) > 200 && (c >>> 24)).length; // near white or yellow
+  assert.ok(lit(fired({ ...kit.motion('shoot').pose(1) })) > lit(fired(kit.motion('shoot').pose(0))), 'a muzzle flash on the firing frame');
+  const [r1, r2] = kit.roster([[gunner, { name: 'a', anims: ['idle'], dirs: 2 }], [kit.rig({ height: 40, weapon: 'mg' }), { name: 'b', anims: ['attack=burst'], dirs: 2 }]]).map(s => s.doc());
+  assert.deepEqual([r1.w, r1.h, r1.anchor], [r2.w, r2.h, r2.anchor]);
+  // cleanup: a stray shade inside a flat area joins it; a strong contrast (an eye) stays
+  const flat = new kit.Art(5, 5).rect(0, 0, 5, 5, '#808080').px(1, 1, '#868686').px(3, 3, '#101010').cleanup();
+  assert.deepEqual([flat.at(1, 1), flat.at(3, 3)], [flat.at(0, 0), new kit.Art(1, 1).px(0, 0, '#101010').at(0, 0)]);
+
+  // a tile edge whose two corners are the same terrain looks exactly like that terrain's plain tile, so every tile joins every other
+  const ts = kit.tileset({ size: 16 }).doc(), col = (k, x) => Array.from({ length: 16 }, (_, y) => ts.frames[k][0][y * 16 + x]);
+  for (let k = 0; k < 16; k++) {
+    if (!(k & 5)) assert.deepEqual(col(k, 0), col(0, 0), `wang_${k} left edge`);
+    if ((k & 5) === 5) assert.deepEqual(col(k, 0), col(15, 0), `wang_${k} left edge`);
+    if (!(k & 10)) assert.deepEqual(col(k, 15), col(0, 15), `wang_${k} right edge`);
+  }
+  const t = new kit.Art(32, 32); kit.texture(t, 'stone'); // seamless: the field repeats, so the right edge continues into the left
+  assert.ok(t.data.every(c => c) && new Set(t.data).size >= 3);
+
+  const art = new kit.Art(8, 8).rect(0, 0, 8, 4, '#ff0000').rect(0, 4, 8, 4, '#0000ff'), before = [...art.data];
+  assert.deepEqual([...art.rect(2, 1, 4, 6, null).inpaint([2, 1, 4, 6]).data], before); // a hole across a straight edge heals back exactly
+  assert.deepEqual([...new kit.Art(3, 1).rect(0, 0, 3, 1, '#00ff00').patch([1, 0, 1, 1], l => l.px(1, 0, '#ff0000')).data].map(Core.u32ToHex), ['#00ff00', '#ff0000', '#00ff00']);
+  const two = kit.sprite({ w: 2, h: 1, palette: ['#000000', '#ffffff'] }).frame(100, a => a.px(0, 0, '#202020').px(1, 0, '#f0f0f0')).doc();
+  assert.deepEqual([...two.frames[0][0]].map(Core.u32ToHex), ['#000000', '#ffffff']);
+  assert.deepEqual(kit.paletteOf(art, 4).sort(), ['#0000ff', '#ff0000']);
+
+  assert.deepEqual([kit.textWidth('AB'), kit.textWidth('MI'), kit.text(new kit.Art(8, 8), 'I', 0, 0).data.filter(c => c).length], [9, 9, 9]); // proportional: A, B 4 wide, M 5, I 3
+  { const seg = v => kit.bar(new kit.Art(52, 8), 0, 0, 52, 8, v, { segments: 4 }).data; assert.equal(seg(0.8)[3 * 52 + 40], seg(0)[3 * 52 + 40]); } // no lone pixel just past a divider
+  const bar = v => kit.bar(new kit.Art(12, 5), 0, 0, 12, 5, v).data, full = bar(0.5), empty = bar(0);
+  assert.equal(full.filter((c, i) => c !== empty[i]).length, 15); // half of the 10 inner columns, 3 rows deep
+}
+
 // forge.js with sprite scripts: one script, several sprites, a folder per sprite, then a pack to sell
 const made = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-test-')), in2 = name => path.join(made, name);
 try {
@@ -272,6 +324,10 @@ try {
   const listing = spawnSync('unzip', ['-Z1', in2('pack/test_kit.zip')], { encoding: 'utf8' }).stdout.split('\n');
   assert.ok(listing.includes('walker/walker.png') && listing.includes('README.txt') && listing.includes('LICENSE.txt') && !listing.some(f => /\.psf\.json$|\.zip$|cover\.png/.test(f)), listing.join(' '));
   assert.match(forge('--pack', in2('junk')).stderr, /no sprites in|ENOENT/);
+  const opts = forge(path.join(__dirname, 'sprites/examples/rigged.js'), '--set', 'dirs=4', '--set', 'anims=idle,attack=fast thrust', '--set', 'weapon=spear', '--data', in2('rig.json'));
+  assert.equal(opts.status, 0, opts.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(in2('rig.json'), 'utf8')).tags.map(t => t.name), ['idle_S', 'idle_E', 'idle_N', 'idle_W', 'attack_S', 'attack_E', 'attack_N', 'attack_W']);
+  assert.match(forge(in2('two.js'), '--set', 'oops', '--out', in2('junk')).stderr, /--set wants key=value/);
   // every example script still draws
   for (const f of fs.readdirSync(path.join(__dirname, 'sprites/examples'))) assert.equal(forge(path.join(__dirname, 'sprites/examples', f), '--out', in2('examples')).status, 0, f);
   assert.ok(fs.readdirSync(in2('examples')).length >= 11);

@@ -36,6 +36,7 @@ Options:
   --cols N                 frames per row for --sheet and --look (default 0 = one row; --look: the longest animation)
   --scale N                enlarge each pixel N times for --sheet, --gif and --look (default 1; --look: as large as fits)
   --sprite NAME            use only this sprite of a script that draws several
+  --set key=value          an option for a script (repeatable), e.g. --set dirs=4 --set anims="idle,walk"; numbers and true/false are read as such
   --title, --author, --note   for --pack: the pack's name, who made it, and one line on how it was made
 
 A text sprite is one string per pixel row, one character per pixel, each character named in "palette" (null = transparent):
@@ -170,6 +171,11 @@ function pack(o) { // a folder of sprites made with --out becomes something to p
   console.log(`${docs.length} sprite(s) packed in ${root}: README.txt, LICENSE.txt, cover.png (630x500) and ${zip} (${Math.ceil(fs.statSync(path.join(root, zip)).size / 1024)} KB)`);
 }
 
+const options = list => Object.fromEntries((list || []).map(kv => { // --set key=value, for scripts that take options
+  const i = kv.indexOf('='); if (i < 1) fail(`--set wants key=value, got "${kv}"`);
+  const v = kv.slice(i + 1); let parsed = v; try { parsed = JSON.parse(v); } catch {} // 4, true and [..] become what they look like; anything else stays text
+  return [kv.slice(0, i), parsed];
+}));
 async function load(o, input) { // every sprite the input holds, as checked documents
   if (o.make !== undefined) {
     const num = v => v === undefined ? undefined : Number(v), name = safe(o.name || o.make.slice(0, 40));
@@ -180,7 +186,7 @@ async function load(o, input) { // every sprite the input holds, as checked docu
     return [doc];
   }
   if (/\.[cm]?js$/.test(input)) { // a sprite script. It is a program and runs with your rights, so only run scripts you trust
-    const made = require(path.resolve(input)), out = [typeof made === 'function' ? await made(require('./draw.js')) : made].flat();
+    const made = require(path.resolve(input)), out = [typeof made === 'function' ? await made(require('./draw.js'), options(o.set)) : made].flat();
     if (!out.length || !out.every(s => s && (typeof s.doc === 'function' || Array.isArray(s.frames)))) fail(`${input} must export a function that returns a sprite, or a list of sprites, made with the kit's sprite()`);
     // through the project format and back: the same checks a project file gets, so a script mistake is caught here and not in a game
     return out.map(s => { const d = typeof s.doc === 'function' ? s.doc() : s; return { ...Core.parseProject(Core.serialize(d)), name: safe(d.name), cols: Number.isInteger(d.cols) && d.cols > 0 ? d.cols : 0 }; });
@@ -192,7 +198,7 @@ async function load(o, input) { // every sprite the input holds, as checked docu
 async function main() {
   const str = { type: 'string' }, many = { type: 'string', multiple: true };
   const { values: o, positionals } = parseArgs({ allowPositionals: true, options: { sheet: str, data: str, gif: str, project: str, text: str, out: str, cols: { ...str, default: '0' }, scale: str, help: { type: 'boolean', short: 'h' },
-    look: str, tags: str, sprite: str, pack: str, title: str, author: str, note: str, make: str, preset: { ...str, default: 'Character' }, size: str, dirs: str, anim: many, palette: str, view: str, shading: str, outline: str, style: str, name: str, ref: many, raw: str, parallel: str } });
+    look: str, tags: str, sprite: str, pack: str, title: str, author: str, note: str, make: str, preset: { ...str, default: 'Character' }, size: str, dirs: str, anim: many, palette: str, view: str, shading: str, outline: str, style: str, name: str, ref: many, raw: str, parallel: str, set: many } });
   if (o.help) return console.log(USAGE);
   if (o.pack) return pack(o);
   const singles = ['sheet', 'data', 'gif', 'project', 'text', 'look'].map(k => o[k]).filter(Boolean);
