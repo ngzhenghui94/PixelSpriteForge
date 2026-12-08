@@ -43,6 +43,7 @@
       const a = c.getContext('2d').getImageData(0, 0, doc.w, doc.h).data;
       for (let i = 3; i < a.length; i += 4) if (a[i] > 127) { const p = i >> 2, x = p % doc.w, y = p / doc.w | 0; feet = Math.max(feet, y); if (c === frames[0]) { left = Math.min(left, x); right = Math.max(right, x); } }
     });
+    if (doc.anchor) feet = doc.anchor.y; // a generated sprite says where its feet are; the lowest pixel of all frames may belong to a body lying down
     girth = Math.max(4, (right - left + 1) * 0.4);
     ground = makeGround();
     me = { x: 60, y: 110, dir: 'E', clock: 0, k: 0, action: null, jump: 0 };
@@ -79,7 +80,7 @@
     bctx.fillStyle = '#0005'; bctx.beginPath(); bctx.ellipse(Math.round(me.x), Math.round(me.y), girth, 3, 0, 0, 7); bctx.fill();
     const hop = Math.round(Math.sin(Math.min(1, me.jump / 0.45) * Math.PI) * 12);
     bctx.save(); bctx.translate(Math.round(me.x), Math.round(me.y) - hop); if (flip) bctx.scale(-1, 1);
-    bctx.drawImage(frames[f], -Math.round(doc.w / 2), -feet - 1); bctx.restore();
+    bctx.drawImage(frames[f], -(doc.anchor?.x ?? Math.round(doc.w / 2)), -feet - 1); bctx.restore();
     wctx.imageSmoothingEnabled = false; wctx.drawImage(buf, 0, 0, world.width, world.height);
     $('gameInfo').textContent = `${pick ? pick.tag.name + (pick.flip ? ' (mirrored)' : '') : 'no "' + want + '" tag: ' + (want === 'walk' ? 'all frames' : 'frame 1')} · facing ${me.dir}`;
     raf = requestAnimationFrame(step);

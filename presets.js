@@ -13,6 +13,30 @@ const Presets = {
     'Game Boy': '#9bbc0f #8bac0f #306230 #0f380f'.split(' '),
     NES: '#000000 #797979 #a2a2a2 #305182 #4192c3 #61d3e3 #a2fff3 #306141 #49a269 #71e392 #a2ffcb #386d00 #49aa10 #71f341 #a2f3a2 #386900 #51a200 #9aeb00 #cbf382 #495900 #8a8a00 #ebd320 #fff392 #794100 #c37100 #ffa200 #ffdba2 #a23000 #e35100 #ff7930 #ffcbba #b21030 #db4161 #ff61b2 #ffbaeb #9a2079 #db41c3 #f361ff #e3b2ff #6110a2 #9241f3 #a271ff #c3b2ff #2800ba #4141ff #5182ff #a2baff #2000b2 #4161fb #61a2ff #92d3ff #b2b2b2 #ebebeb #ffffff'.split(' '),
   },
+  // Sprite scripts the editor's Generate panel runs through server.js: free, instant, no image model. "file" is the script and
+  // "options" what it can be asked for. An option's starting value picks its control: '#rrggbb' a colour, a list a drop-down
+  // (the first entry is the default, '' means none), true/false a tick box, a number or any other text a box to type in.
+  scripts: {
+    'Hero, 8 directions': { file: 'sprites/examples/rigged.js', about: 'A character on a 3D skeleton, drawn facing every direction with idle, walk, run, attack, hurt and death. Change "anims" to pick the moves, as words: attack=quick heavy slash.',
+      options: { name: 'knight', height: 40, dirs: [8, 4, 1], view: ['top', 'iso', 'low', 'side'], style: ['soft', 'bold'], weapon: ['sword', 'spear', 'axe', 'staff', 'rifle', 'smg', 'mg', 'sniper', 'launcher', 'flamer', ''], hat: ['', 'helmet', 'cap', 'beret', 'boonie'], hairStyle: ['short', 'long', 'none'],
+        skin: '#e8b796', hair: '#8f563b', shirt: '#3a4466', pants: '#5a4a3a', boots: '#3f2832', gloves: '#743f39', anims: 'idle,walk,run,attack=heavy overhead slash,hurt,death' } },
+    'Swordsman, side view': { file: 'sprites/swordsman.js', about: 'A hand-posed side-view fighter with idle, walk, attack, hurt and death. Swap the weapon, hat and colours to build a whole cast on one body.',
+      options: { name: 'swordsman', weapon: ['katana', 'spear', 'bow', 'staff'], hat: ['', 'kasa', 'hood', 'point'], dual: false, long: true, beard: false, skull: false, skin: '#e8b796', hair: '#c0cbdc', armour: '#3a4466', trousers: '#6b5a3c', scarf: '#b4202a', boots: '#5a3a2a', steel: '#dfe6f0' } },
+    'Battle unit, chibi': { file: 'sprites/examples/battler.js', about: 'A chibi side-view battle unit with idle, walk, attack, hurt and death.',
+      options: { name: 'spearman', weapon: ['spear', 'sword', 'bow', 'staff'], helmet: true, skin: '#e8b796', hair: '#262b44', cloth: '#3a4466', armour: '#8b9bb4', trim: '#e43b44', cape: '#9e2835' } },
+    'Cast of five': { file: 'sprites/examples/roster.js', about: 'Five battle units that share one build: spearman, swordsman, archer, mage and guard.', options: {} },
+    Dwarf: { file: 'sprites/dwarf.js', about: 'A stocky dwarf with a hammer: idle and a long ground-slam attack.', options: { scheme: ['gold', 'ash', 'steel', 'ember'] } },
+    Slime: { file: 'sprites/examples/slime.js', about: 'A slime monster with a flower bud: idle, hop, lunge, hurt and a melting death.', options: { name: 'slime', gel: '#3fb7a4', leaf: '#8fce3a', bud: '#f0628f' } },
+    'Soldier, 8 directions': { file: 'sprites/examples/soldier.js', about: 'A strategy-game rifleman in 8 directions: idle, walk, attack and death.', options: { name: 'rifleman', uniform: '#4f6b3a', helmet: '#3e5230', skin: '#e8b796', gear: '#3a3d49', boots: '#3f2832' } },
+    'Tank, 8 directions': { file: 'sprites/examples/tank.js', about: 'A battle tank modelled in 3D and drawn in 8 directions, moving and firing.', options: { name: 'tank', armour: '#5f7a3c', metal: '#4a4e5a', mark: '#c8323c' } },
+    'Rocket truck, 8 directions': { file: 'sprites/examples/truck.js', about: 'A rocket truck in 8 directions, moving and firing.', options: { name: 'rocket-truck', body: '#b89a55', pod: '#566b5e', metal: '#4a4e5a', glass: '#6fb7d6', mark: '#e4572e' } },
+    Barracks: { file: 'sprites/examples/barracks.js', about: 'A strategy-game base building with a waving flag.', options: { name: 'barracks', wall: '#a08662', roof: '#7a3b3b', flag: '#e43b44' } },
+    Explosion: { file: 'sprites/examples/explosion.js', about: 'A flash, a fireball that breaks into smoke, and sparks. Another seed gives another explosion.', options: { name: 'explosion', size: 48, frames: 9, seed: 7 } },
+    'Item icons': { file: 'sprites/examples/items.js', about: 'Inventory icons: potion, coin, sword, shield, key, gem, heart and chest.', options: { name: 'items', size: 24 } },
+    'Ground tiles': { file: 'sprites/examples/terrain.js', about: 'Tiles that repeat without seams: grass, dirt, sand, stone, soil and animated water. Tick Tile under the preview to check the joins.', options: { name: 'terrain', size: 32 } },
+    'Environment set': { file: 'sprites/examples/environment.js', about: 'Seamless textures, two joining Wang tilesets, isometric blocks and a parallax background.', options: { size: 32, biome: ['forest', 'hills', 'desert', 'snow', 'mountains'], time: ['dusk', 'day', 'night'] } },
+    'Game UI kit': { file: 'sprites/examples/ui.js', about: 'Buttons in four states, health bars, a window, inventory slots and a title menu.', options: {} },
+  },
   // What to make. "prompt" goes to the image model with {what} swapped for the user's words, and "game" names the kind of game it should look like.
   // "size" (longest side in pixels), "view", "dirs" (how many directions) and "anims" are only the starting choices. "cut" removes the background and crops to the subject.
   // "anchor" is the point that stays put from frame to frame: the feet unless it says centre. "animated" subjects are drawn by the animation model in one go.

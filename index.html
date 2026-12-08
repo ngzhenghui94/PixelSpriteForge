@@ -5,37 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pixel Sprite Forge</title>
 <style>
-:root { --bg:#17181d; --panel:#23252d; --line:#383b47; --text:#e7e9ef; --dim:#9aa0b0; --accent:#ffb454; color-scheme:dark; }
+:root { --bg:#17181d; --panel:#23252d; --raise:#2e313b; --line:#383b47; --text:#e7e9ef; --dim:#9aa0b0; --accent:#ffb454; color-scheme:dark; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
-body { margin:0; height:100vh; display:grid; grid-template-rows:auto 1fr auto auto; background:var(--bg); color:var(--text); font:13px/1.4 system-ui,sans-serif; }
+body { margin:0; height:100vh; display:grid; grid-template-rows:auto 1fr auto auto; grid-template-columns:minmax(0,1fr); /* or a long timeline pushes the page wider than the window */ background:var(--bg); color:var(--text); font:13px/1.4 system-ui,sans-serif; }
 h1 { font:700 14px ui-monospace,Menlo,monospace; margin:0 8px 0 0; color:var(--accent); letter-spacing:.04em; }
 h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--dim); margin:0; }
-button, select, input[type=number], input[type=text] { font:inherit; color:inherit; background:#2e313b; border:1px solid var(--line); border-radius:4px; padding:3px 8px; }
+button, select, input[type=number], input[type=text] { font:inherit; color:inherit; background:var(--raise); border:1px solid var(--line); border-radius:4px; padding:3px 8px; }
 button { cursor:pointer; }
 button:disabled { opacity:.45; cursor:default; }
 button:hover { border-color:var(--dim); }
 button[aria-pressed=true], .on > button, button.on { border-color:var(--accent); background:#4a3d27; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#1d1608; font-weight:600; }
+button.primary:hover { filter:brightness(1.1); }
 :focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 input[type=number] { width:56px; }
 input[type=text] { width:120px; }
+input[type=checkbox] { accent-color:var(--accent); }
 label { display:flex; align-items:center; gap:6px; color:var(--dim); white-space:nowrap; }
 header, footer, .row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-header { padding:6px 10px; background:var(--panel); border-bottom:1px solid var(--line); }
+.grow { flex:1; }
+header { padding:5px 10px; background:var(--panel); border-bottom:1px solid var(--line); }
 .sep { width:1px; height:20px; background:var(--line); margin:0 4px; }
-main { display:grid; grid-template-columns:132px 1fr 208px; min-height:0; }
+/* menus: a <details> per menu, its list floating under the title */
+#menus { display:flex; margin-right:6px; }
+.menu { position:relative; }
+.menu summary { list-style:none; padding:3px 9px; border-radius:4px; cursor:pointer; user-select:none; }
+.menu summary::-webkit-details-marker { display:none; }
+.menu summary:hover, .menu[open] summary { background:var(--raise); }
+.menu > div { position:absolute; top:calc(100% + 4px); left:0; z-index:10; min-width:230px; display:grid; padding:4px; background:var(--panel); border:1px solid var(--line); border-radius:6px; box-shadow:0 10px 28px #000a; }
+.menu button { display:flex; justify-content:space-between; gap:28px; border:0; background:none; padding:5px 10px; text-align:left; white-space:nowrap; }
+.menu button:hover, .menu button:focus-visible { background:#3a3d4a; }
+.menu hr { width:100%; border:0; border-top:1px solid var(--line); margin:4px 0; }
+kbd { font:12px system-ui,sans-serif; color:var(--dim); }
+main { display:grid; grid-template-columns:150px 1fr 208px; min-height:0; }
 aside { background:var(--panel); padding:10px; display:flex; flex-direction:column; gap:8px; overflow:auto; }
-#tools { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
-#tools button { padding:6px 0; font-size:16px; line-height:1; }
+#tools { display:grid; grid-template-columns:repeat(4,1fr); gap:3px; }
+#tools button { padding:5px 0; display:grid; place-items:center; }
+svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
 .colors { display:flex; gap:4px; align-items:center; }
 .colors input { width:34px; height:30px; padding:0; border:1px solid var(--line); background:none; }
-#palette { display:grid; grid-template-columns:repeat(6,1fr); gap:2px; }
+#palette { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; max-height:190px; overflow:auto; flex:none; }
 #palette button { aspect-ratio:1; padding:0; border-radius:2px; }
 aside select { max-width:100%; }
 #viewport { display:flex; overflow:auto; min-width:0; }
 /* margin:auto centres the stage but still lets it scroll once it is bigger than the viewport */
 #stage { position:relative; flex:none; margin:auto; cursor:crosshair; touch-action:none; outline:1px solid var(--line); }
-#stage, #preview, #timeline canvas, #genGrid canvas { background:repeating-conic-gradient(#3a3d49 0 25%, #2b2e37 0 50%) 0 0 / 16px 16px; }
+#stage[data-tool=pan], #stage.grab { cursor:grab; }
+#stage[data-tool=move] { cursor:move; }
+#stage, #preview, #timeline canvas, #gen canvas { background:repeating-conic-gradient(#3a3d49 0 25%, #2b2e37 0 50%) 0 0 / 16px 16px; }
 canvas { image-rendering:pixelated; }
 #view { display:block; width:100%; height:100%; }
 #grid, #selbox, #cursor { position:absolute; pointer-events:none; }
@@ -47,7 +65,7 @@ footer { padding:6px 10px; background:var(--panel); border-top:1px solid var(--l
 /* timeline: tag bars, then frame numbers, then a row of cels per layer; the layer names stay put when it scrolls sideways */
 #timeline { display:grid; gap:2px; overflow:auto; max-height:30vh; padding-bottom:2px; }
 #timeline .tag { padding:0 6px; font-size:11px; line-height:16px; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:#2b3850; border-color:#4b6590; }
-#timeline .fhead { padding:1px 0; display:grid; justify-items:center; font-size:11px; line-height:1.15; }
+#timeline .fhead { padding:1px 0; display:grid; justify-items:center; font-size:11px; line-height:1.15; scroll-margin:0 40px 0 180px; }
 #timeline .fhead small { color:var(--dim); font-size:9px; }
 #timeline .fhead.in { border-color:var(--dim); background:#373a46; }
 #timeline .corner, #timeline .lname { position:sticky; left:0; z-index:1; background:var(--panel); display:flex; gap:6px; align-items:center; padding-right:6px; }
@@ -56,56 +74,62 @@ footer { padding:6px 10px; background:var(--panel); border-top:1px solid var(--l
 #timeline .cel { padding:1px; }
 #timeline .cel.cross { border-color:#5a5f70; }
 #timeline .cel canvas { display:block; width:32px; height:32px; object-fit:contain; }
-.hint { font-size:12px; color:var(--dim); margin:0; }
+.hint { font-size:12px; color:var(--dim); margin:0; white-space:normal; }
 #game { padding:10px; max-width:none; }
 #game .row { justify-content:space-between; margin-top:8px; flex-direction:row; }
 #world { display:block; }
-#status { padding:2px 10px; color:var(--dim); font:11px ui-monospace,Menlo,monospace; background:var(--panel); }
+#status { display:flex; gap:10px; padding:2px 10px; color:var(--dim); font:11px ui-monospace,Menlo,monospace; background:var(--panel); }
+#saved { color:#ff8a7a; }
 dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:16px; min-width:260px; }
 dialog::backdrop { background:#0009; }
 dialog form { display:flex; flex-direction:column; gap:10px; }
 dialog label { justify-content:space-between; }
 dialog .row { flex-direction:row-reverse; margin-top:4px; }
-#gen[open] { display:flex; flex-direction:column; gap:10px; width:min(720px,94vw); }
+.keys { display:grid; grid-template-columns:repeat(2,auto 1fr); gap:3px 14px; align-items:baseline; max-height:62vh; overflow:auto; }
+.keys kbd { color:var(--accent); white-space:nowrap; }
+#gen[open] { display:flex; flex-direction:column; gap:10px; width:min(860px,94vw); max-height:92vh; }
+#gen section { display:flex; flex-direction:column; gap:10px; min-height:0; }
 #gen .row { flex-direction:row; margin:0; }
 #gen .end { justify-content:flex-end; }
+.tabs { display:flex; }
+.tabs button:first-child { border-radius:4px 0 0 4px; }
+.tabs button:last-child { border-radius:0 4px 4px 0; margin-left:-1px; }
+#genOpts { display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:6px 18px; }
+#genOpts:empty { display:none; }
+#genOpts input[type=color] { width:44px; height:24px; padding:0; border:1px solid var(--line); background:none; }
+#genOpts .wide { grid-column:1 / -1; }
+#genOpts .wide input { flex:1; }
 #genWhat { flex:1; width:auto; }
-#genGrid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-#genGrid:empty { display:none; }
-#genGrid button { padding:4px; }
-#genGrid canvas { display:block; width:100%; aspect-ratio:1; object-fit:contain; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:8px; overflow:auto; }
+.grid:empty { display:none; }
+.grid button { padding:4px; display:grid; gap:4px; }
+.grid canvas { display:block; width:100%; aspect-ratio:1; object-fit:contain; }
+.grid small { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 </style>
 </head>
 <body>
 <header>
   <h1>PIXEL SPRITE FORGE</h1>
+  <nav id="menus" aria-label="Menus"></nav>
   <input type="text" id="name" maxlength="60" aria-label="Sprite name" title="Sprite name, used for the names of saved and exported files">
-  <button data-do="newDoc">New</button>
-  <button data-do="generate" title="Describe a sprite and let the image model draw it">✨ Generate…</button>
-  <button data-do="open" title="Open a project, an image or a sprite sheet (or drop a file anywhere)">Open…</button>
-  <button data-do="save" title="Save project file (Ctrl+S)">Save</button>
+  <span class="grow"></span>
+  <button data-do="generate" class="primary" title="Build a sprite from a script (free), or describe one for the image model">Generate…</button>
   <span class="sep"></span>
-  <span>Export</span>
-  <button data-do="exportPng" title="Current frame as PNG">PNG</button>
-  <button data-do="exportSheet" title="All frames as one PNG, plus JSON frame data">Sprite sheet</button>
-  <button data-do="exportGif" title="Animated GIF">GIF</button>
-  <span class="sep"></span>
-  <button data-do="undo" title="Ctrl+Z">Undo</button>
-  <button data-do="redo" title="Ctrl+Shift+Z">Redo</button>
-  <button data-do="flipH">Flip ↔</button>
-  <button data-do="flipV">Flip ↕</button>
-  <button data-do="resize">Resize</button>
+  <button data-do="undo" id="undo" aria-label="Undo">Undo</button>
+  <button data-do="redo" id="redo" aria-label="Redo">Redo</button>
   <span class="sep"></span>
   <button data-do="zoomOut" aria-label="Zoom out" title="Zoom out (-)">−</button>
-  <button data-do="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
-  <button data-do="fit">Fit</button>
+  <button data-do="zoomIn" aria-label="Zoom in" title="Zoom in (+). Pinch or Ctrl+wheel zooms at the pointer">+</button>
+  <button data-do="fit" title="Fit the sprite to the window (0)">Fit</button>
   <label><input type="checkbox" id="showGrid" checked> Grid</label>
 </header>
 <main>
   <aside>
     <div id="tools" role="toolbar" aria-label="Tools"></div>
     <label>Size <input type="number" id="size" min="1" max="16" value="1" title="Brush size ([ and ])"></label>
-    <label><input type="checkbox" id="filled"> Fill shapes</label>
+    <label title="Shapes are drawn solid"><input type="checkbox" id="filled"> Fill shapes</label>
+    <label title="Pencil lines stay one pixel thick: the extra pixel in every corner is taken out as you draw"><input type="checkbox" id="perfect" checked> Pixel-perfect</label>
+    <label title="Draw on every other pixel, in a checkerboard: the classic way to blend two colours"><input type="checkbox" id="dither"> Dither</label>
     <label><input type="checkbox" id="mirrorX"> Mirror ↔</label>
     <label><input type="checkbox" id="mirrorY"> Mirror ↕</label>
     <h2>Colours</h2>
@@ -116,7 +140,7 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
     </div>
     <div id="palette"></div>
     <button data-do="addColor">+ Add colour</button>
-    <select id="palPreset" aria-label="Palette presets" title="Swap the palette for a well-known one. The drawing keeps its colours, and Undo brings the old palette back"><option value="">Palette presets…</option></select>
+    <select id="palPreset" aria-label="Palette presets" title="Swap the palette for a well-known one. The drawing keeps its colours (Palette › Snap sprite to palette changes them), and Undo brings the old palette back"><option value="">Palette presets…</option></select>
   </aside>
   <section id="viewport" aria-label="Canvas">
     <div id="stage"><canvas id="view"></canvas><div id="grid"></div><div id="selbox" hidden></div><div id="cursor" hidden></div></div>
@@ -128,7 +152,8 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
       <button data-do="play" id="play" title="Space">▶ Play</button>
       <label title="Which frames Play loops: all of them, or one tag">Loop <select id="loop"></select></label>
     </div>
-    <button data-do="testLevel" title="Walk the sprite around a small level. Uses tags named idle, walk and attack (optionally per direction, like walk_N)">🎮 Test in level</button>
+    <label title="Show the sprite repeated 3 × 3, to check that a tile joins up with itself"><input type="checkbox" id="tile"> Tile</label>
+    <button data-do="testLevel" title="Walk the sprite around a small level. Uses tags named idle, walk and attack (optionally per direction, like walk_N)">Test in level</button>
     <h2>Layers</h2>
     <p class="hint">Pick a layer in the timeline below.</p>
     <div class="row">
@@ -147,46 +172,58 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
   <div class="row">
     <h2>Timeline</h2>
     <button data-do="addFrame" title="New empty frame after this one">+ Frame</button>
-    <button data-do="dupFrame">Duplicate</button>
+    <button data-do="dupFrame" title="Copy the selected frames (Shift-click frame numbers to select several)">Duplicate</button>
     <button data-do="frameLeft">◀ Move</button>
     <button data-do="frameRight">Move ▶</button>
-    <button data-do="delFrame">Delete</button>
+    <button data-do="delFrame" title="Delete the selected frames">Delete</button>
     <span class="sep"></span>
     <label title="How long the selected frames show. Shift-click frame numbers to select several">Duration <input type="number" id="duration" min="10" max="65535" step="10"> ms</label>
     <span class="sep"></span>
     <button data-do="newTag" title="Name the selected frames as an animation, such as walk_S (Shift-click frame numbers to select several)">+ Tag</button>
     <button data-do="editTag" id="editTag" title="Rename, re-range, change direction or delete the tag picked in Loop (or double-click a tag)">Edit tag</button>
-    <label><input type="checkbox" id="onion"> Onion skin</label>
+    <label title="Ghosts of the frame before (red) and the frame after (blue). Inside the tag picked in Loop they wrap around, so a loop's last frame shows behind its first"><input type="checkbox" id="onion"> Onion skin</label>
   </div>
   <div id="timeline" role="group" aria-label="Timeline: layers are rows, frames are columns"></div>
 </footer>
-<div id="status"><span id="info"></span> <span id="coords"></span></div>
+<div id="status"><span id="info"></span><span id="coords"></span><span class="grow"></span><span id="saved" role="status"></span></div>
 <dialog id="dlg"></dialog>
 <dialog id="game" aria-label="Test level">
   <canvas id="world"></canvas>
   <div class="row"><span class="hint">Arrows/WASD or click to walk · Space jump · Z attack · Esc close</span><span id="gameInfo" class="hint"></span><button data-do="closeLevel">Close</button></div>
 </dialog>
 <dialog id="gen" aria-labelledby="genTitle">
-  <h2 id="genTitle">Generate a sprite</h2>
   <div class="row">
-    <label>Preset <select id="genSubject"></select></label>
-    <label>View <select id="genView"></select></label>
-    <label>Outline <select id="genOutline"></select></label>
-    <label>Shading <select id="genShading"></select></label>
+    <h2 id="genTitle">Generate a sprite</h2><span class="grow"></span>
+    <div class="tabs" role="group" aria-label="How to make it"><button data-do="genFree" id="tabFree" aria-pressed="true">Sprite scripts · free</button><button data-do="genPaid" id="tabPaid" aria-pressed="false">Image model · paid</button></div>
   </div>
-  <label>Describe it <input type="text" id="genWhat" maxlength="200"></label>
-  <div class="row">
-    <label title="Longest side of the finished sprite">Size <select id="genSize"></select></label>
-    <label title="Auto picks the best colours from the picture; a named palette forces its colours">Palette <select id="genPalette"></select></label>
-    <label title="Remove the plain background and crop to the subject. Turn it off for tiles"><input type="checkbox" id="genCut"> Cut out</label>
-    <label title="How many pictures to ask for. Each one costs about 2 to 5 cents on OpenRouter, depending on the model">Pictures <input type="number" id="genCount" min="1" max="4" step="1" value="2"></label>
-    <button data-do="genRun" id="genRun">✨ Generate</button>
-  </div>
-  <div id="genGrid"></div>
-  <p class="hint" id="genNote">Each picture costs about 2 to 5 cents on OpenRouter. Enter in the description also starts it.</p>
+  <section id="genFree">
+    <div class="row"><label>Make <select id="genScript"></select></label><button data-do="genShuffle" id="genShuffle" title="New colours picked from the AAP-64 palette">Shuffle colours</button></div>
+    <p class="hint" id="genAbout"></p>
+    <div id="genOpts"></div>
+    <div id="genMade" class="grid"></div>
+    <p class="hint" id="genMadeNote"></p>
+  </section>
+  <section id="genPaid" hidden>
+    <div class="row">
+      <label>Preset <select id="genSubject"></select></label>
+      <label>View <select id="genView"></select></label>
+      <label>Outline <select id="genOutline"></select></label>
+      <label>Shading <select id="genShading"></select></label>
+    </div>
+    <label>Describe it <input type="text" id="genWhat" maxlength="200"></label>
+    <div class="row">
+      <label title="Longest side of the finished sprite">Size <select id="genSize"></select></label>
+      <label title="Auto picks the best colours from the picture; a named palette forces its colours">Palette <select id="genPalette"></select></label>
+      <label title="Remove the plain background and crop to the subject. Turn it off for tiles"><input type="checkbox" id="genCut"> Cut out</label>
+      <label title="How many pictures to ask for. Each one costs about 2 to 5 cents on OpenRouter, depending on the model">Pictures <input type="number" id="genCount" min="1" max="4" step="1" value="2"></label>
+      <button data-do="genRun" id="genRun" class="primary">Generate</button>
+    </div>
+    <div id="genGrid" class="grid"></div>
+    <p class="hint" id="genNote">Each picture costs about 2 to 5 cents on OpenRouter. Enter in the description also starts it.</p>
+  </section>
   <div class="row end"><button data-do="genClose">Close</button></div>
 </dialog>
-<input type="file" id="file" accept=".json,image/*" hidden>
+<input type="file" id="file" accept=".json,.hex,.gpl,image/*" hidden>
 <script src="core.js"></script>
 <script src="presets.js"></script>
 <script src="app.js"></script>

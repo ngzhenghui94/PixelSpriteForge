@@ -176,6 +176,12 @@ const options = list => Object.fromEntries((list || []).map(kv => { // --set key
   const v = kv.slice(i + 1); let parsed = v; try { parsed = JSON.parse(v); } catch {} // 4, true and [..] become what they look like; anything else stays text
   return [kv.slice(0, i), parsed];
 }));
+async function script(input, set) { // a sprite script (also run by server.js for the editor). It is a program and runs with your rights, so only run scripts you trust
+  const made = require(path.resolve(input)), out = [typeof made === 'function' ? await made(require('./draw.js'), set) : made].flat();
+  if (!out.length || !out.every(s => s && (typeof s.doc === 'function' || Array.isArray(s.frames)))) fail(`${input} must export a function that returns a sprite, or a list of sprites, made with the kit's sprite()`);
+  // through the project format and back: the same checks a project file gets, so a script mistake is caught here and not in a game
+  return out.map(s => { const d = typeof s.doc === 'function' ? s.doc() : s; return { ...Core.parseProject(Core.serialize(d)), name: safe(d.name), cols: Number.isInteger(d.cols) && d.cols > 0 ? d.cols : 0 }; });
+}
 async function load(o, input) { // every sprite the input holds, as checked documents
   if (o.make !== undefined) {
     const num = v => v === undefined ? undefined : Number(v), name = safe(o.name || o.make.slice(0, 40));
@@ -185,12 +191,7 @@ async function load(o, input) { // every sprite the input holds, as checked docu
     console.log(`asked the models for ${asked} picture(s), $${cost.toFixed(3)}`);
     return [doc];
   }
-  if (/\.[cm]?js$/.test(input)) { // a sprite script. It is a program and runs with your rights, so only run scripts you trust
-    const made = require(path.resolve(input)), out = [typeof made === 'function' ? await made(require('./draw.js'), options(o.set)) : made].flat();
-    if (!out.length || !out.every(s => s && (typeof s.doc === 'function' || Array.isArray(s.frames)))) fail(`${input} must export a function that returns a sprite, or a list of sprites, made with the kit's sprite()`);
-    // through the project format and back: the same checks a project file gets, so a script mistake is caught here and not in a game
-    return out.map(s => { const d = typeof s.doc === 'function' ? s.doc() : s; return { ...Core.parseProject(Core.serialize(d)), name: safe(d.name), cols: Number.isInteger(d.cols) && d.cols > 0 ? d.cols : 0 }; });
-  }
+  if (/\.[cm]?js$/.test(input)) return script(input, options(o.set));
   const text = fs.readFileSync(input === '-' ? 0 : input, 'utf8'), raw = JSON.parse(text);
   return [raw && typeof raw.palette === 'object' && raw.palette && !Array.isArray(raw.palette) ? fromText(raw) : Core.parseProject(text)];
 }
@@ -236,4 +237,5 @@ async function main() {
   console.log(`${doc.name}: ${flat.length} frame(s) of ${doc.w}x${doc.h}px, ${doc.tags.length} tag(s)${o.sheet ? `; sheet ${s.cols}x${s.rows} = ${big.width}x${big.height}px` : ''}${looked}; wrote ${singles.join(', ')}`);
 }
 
-main().catch(err => { console.error(`forge: ${err.message}`); process.exitCode = 1; });
+if (require.main === module) main().catch(err => { console.error(`forge: ${err.message}`); process.exitCode = 1; });
+else module.exports = { script };

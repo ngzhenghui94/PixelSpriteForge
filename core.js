@@ -61,9 +61,57 @@ const Core = (() => {
     return out;
   }
 
-  function resize(px, w, h, nw, nh) { // crop or extend, anchored top-left
+  function resize(px, w, h, nw, nh, ox = 0, oy = 0) { // crop or extend; the old picture's top-left corner lands on (ox, oy)
     const out = new Uint32Array(nw * nh);
-    for (let y = 0; y < Math.min(h, nh); y++) out.set(px.subarray(y * w, y * w + Math.min(w, nw)), y * nw);
+    blit(out, nw, nh, px, w, h, ox, oy);
+    return out;
+  }
+
+  function rotate(px, w, h, cw) { // a quarter turn; the result is h wide and w tall
+    const out = new Uint32Array(px.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out[cw ? x * h + h - 1 - y : (w - 1 - x) * h + y] = px[y * w + x];
+    return out;
+  }
+
+  function stretch(px, w, h, nw, nh) { // any new size, nearest neighbour so pixels stay sharp
+    const out = new Uint32Array(nw * nh);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) out[y * nw + x] = px[Math.floor(y * h / nh) * w + Math.floor(x * w / nw)];
+    return out;
+  }
+
+  function outline(px, w, h, color) { // a one-pixel line on the empty pixels that touch the drawing; pixels on the canvas edge have no room for one
+    const out = px.slice(), solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && px[y * w + x] >>> 24 >= 128;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++)
+      if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) out[y * w + x] = color;
+    return out;
+  }
+
+  // Pixel-perfect strokes: b is the last point drawn and a the one before. When the new point sits diagonally from a,
+  // b was the corner of an L and comes out again, so a 1-pixel line never gets a double-thick elbow.
+  const corner = (a, b, x, y) => !!a && Math.abs(a.x - x) === 1 && Math.abs(a.y - y) === 1 && ((b.x === a.x && b.y === y) || (b.x === x && b.y === a.y));
+
+  // A lighter (steps > 0) or darker shade of a colour. Shadows drift toward purple and lights toward yellow, the way hand-picked ramps do
+  function tone(hex, steps) {
+    if (!steps) return hex;
+    const lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let l = (max + min) / 2, s = d ? d / (1 - Math.abs(2 * l - 1) || 1) : 0, h = 60 * (!d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    const turn = lim(((steps < 0 ? 255 : 50) - h + 540) % 360 - 180, -70, 70), n = Math.abs(steps); // capped, or skin shadows turn pink
+    h = (h + turn * Math.min(1, n * 0.1) + 360) % 360;
+    l = lim(l + steps * 0.09, 0.04, 0.96); s = lim(s + (steps < 0 ? 0.04 : -0.06) * n, 0, 1);
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h / 60 % 2 - 1)), m = l - c / 2, k = h / 60 | 0;
+    const rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][k % 6];
+    return '#' + rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+  }
+  const shade = (c, steps) => c >>> 24 ? (hexToU32(tone(u32ToHex(c), steps)) & 0xffffff | c & 0xff000000) >>> 0 : c; // the same for a pixel; keeps its transparency
+
+  function paletteText(text) { // colours from a palette file: Lospec .hex (one rrggbb per line) or GIMP .gpl (r g b per line). Untrusted input
+    const out = [];
+    for (const line of String(text).split(/\r?\n/)) {
+      const hex = /^\s*#?([0-9a-f]{6})\s*$/i.exec(line), rgb = /^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})(\s|$)/.exec(line);
+      const c = hex ? '#' + hex[1].toLowerCase() : rgb && rgb.slice(1, 4).every(v => v < 256) ? '#' + rgb.slice(1, 4).map(v => (+v).toString(16).padStart(2, '0')).join('') : null;
+      if (c && !out.includes(c) && out.length < PALETTE_MAX) out.push(c);
+    }
     return out;
   }
 
@@ -338,7 +386,7 @@ const Core = (() => {
   // "anchor" is the point inside each frame that stays put: the feet, or the middle of a vehicle. Only generated sprites have one
   const sheetData = (doc, s, image) => ({ image, columns: s.cols, rows: s.rows, anchor: doc.anchor, frames: s.frames.map((r, i) => ({ ...r, duration: doc.durations[i] })), tags: doc.tags });
 
-  const MAX = 512; // largest canvas side
+  const MAX = 512, PALETTE_MAX = 256; // largest canvas side, most colours in a palette
   const b64 = px => { const u = new Uint8Array(px.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const serialize = doc => JSON.stringify({ app: 'Pixel Sprite Forge', version: 2, ...doc, frames: doc.frames.map(f => f.map(b64)) });
   function parseProject(text) { // project files and localStorage are untrusted: check every size before using it
@@ -351,11 +399,11 @@ const Core = (() => {
         if (!Array.isArray(f) || f.length !== d.layers.length) bad();
         return f.map(s => { const px = new Uint32Array(Uint8Array.from(atob(s), ch => ch.charCodeAt(0)).buffer); if (px.length !== d.w * d.h) bad(); return px; });
       }),
-      palette: Array.isArray(d.palette) ? d.palette.filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 96) : null, // null: caller picks a default
+      palette: Array.isArray(d.palette) ? d.palette.filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, PALETTE_MAX) : null, // null: caller picks a default
       ...(int(d.anchor?.x, 0, d.w) && int(d.anchor?.y, 0, d.h) && { anchor: { x: d.anchor.x, y: d.anchor.y } }),
     };
   }
 
-  return { MAX, DIRS, hexToU32, u32ToHex, line, constrain, rect, ellipse, floodFill, flip, resize, crop, blit, sheetLayout, tagRows, gif, ungif, composite, scale, removeBackground, shrink, quantize, remap, bounds, timing, tagFrames, tagsInsert, tagsRemove, sheetData, serialize, parseProject };
+  return { MAX, PALETTE_MAX, DIRS, hexToU32, u32ToHex, line, constrain, rect, ellipse, floodFill, flip, resize, rotate, stretch, outline, corner, tone, shade, paletteText, crop, blit, sheetLayout, tagRows, gif, ungif, composite, scale, removeBackground, shrink, quantize, remap, bounds, timing, tagFrames, tagsInsert, tagsRemove, sheetData, serialize, parseProject };
 })();
 if (typeof module !== 'undefined') module.exports = Core;

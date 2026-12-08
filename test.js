@@ -129,6 +129,29 @@ assert.deepEqual([...Core.quantize(Uint32Array.of(RED, BLUE, RED), 4)], [RED, BL
 assert.deepEqual([...Core.remap(Uint32Array.of(0xff1010e0, 0, 0xffe01010), [RED, BLUE])], [RED, 0, BLUE]);
 assert.deepEqual(Core.bounds(Uint32Array.of(0, 0, 0, 0, 0, RED, RED, 0, 0, 0, BLUE, 0), 4, 3), { x: 1, y: 1, w: 2, h: 2 });
 assert.deepEqual(Core.bounds(new Uint32Array(6), 3, 2), { x: 0, y: 0, w: 3, h: 2 });
+// editor transforms: a quarter turn and back, a canvas resize that keeps the drawing where asked, a sharp stretch, an outline
+{
+  const p = Uint32Array.of(1, 2, 3, 4, 5, 6), dot = new Uint32Array(9); // p is 3x2
+  dot[4] = RED;
+  assert.deepEqual([...Core.rotate(p, 3, 2, true)], [4, 1, 5, 2, 6, 3]);
+  assert.deepEqual([...Core.rotate(Core.rotate(p, 3, 2, true), 2, 3, false)], [...p]);
+  assert.deepEqual([...Core.resize(p, 3, 2, 5, 4, 1, 1)], [0, 0, 0, 0, 0, 0, 1, 2, 3, 0, 0, 4, 5, 6, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual([...Core.resize(p, 3, 2, 2, 1, -1, -1)], [5, 6]); // a negative offset crops
+  assert.deepEqual([...Core.stretch(p, 3, 2, 6, 4)], [...Core.scale(p, 3, 2, 2)]);
+  assert.deepEqual([...Core.stretch(Core.stretch(p, 3, 2, 6, 4), 6, 4, 3, 2)], [...p]);
+  assert.deepEqual([...Core.outline(dot, 3, 3, BLUE)], [0, BLUE, 0, BLUE, RED, BLUE, 0, BLUE, 0]);
+}
+// pixel-perfect: only the elbow of an L comes out again, never a point on a straight or diagonal run
+assert.deepEqual([Core.corner({ x: 0, y: 0 }, { x: 0, y: 1 }, 1, 1), Core.corner({ x: 0, y: 0 }, { x: 1, y: 0 }, 1, 1), Core.corner({ x: 0, y: 0 }, { x: 1, y: 1 }, 2, 2), Core.corner({ x: 0, y: 0 }, { x: 1, y: 0 }, 2, 0), Core.corner(undefined, { x: 0, y: 0 }, 1, 1)], [true, true, false, false, false]);
+// shade tool: lighter is lighter and darker darker, see-through pixels keep their transparency, and nothing is drawn where nothing was
+{
+  const light = c => (c & 255) + (c >> 8 & 255) + (c >> 16 & 255), mid = Core.hexToU32('#3a6ea5');
+  assert.ok(light(Core.shade(mid, 1)) > light(mid) && light(Core.shade(mid, -1)) < light(mid));
+  assert.deepEqual([Core.shade(0, 1), Core.shade(0x80a56e3a, 1) >>> 24, Core.tone('#3a6ea5', 0)], [0, 0x80, '#3a6ea5']);
+}
+// palette files: Lospec .hex and GIMP .gpl lines are read, everything else and repeats are skipped
+assert.deepEqual(Core.paletteText('GIMP Palette\nName: x\n#\n255 0 0 red\n  0 255   0\r\nff00ff\n#00FFff\n300 0 0\nzzzzzz\nff00ff\n'), ['#ff0000', '#00ff00', '#ff00ff', '#00ffff']);
+assert.equal(Core.paletteText(Array.from({ length: 999 }, (_, i) => i.toString(16).padStart(6, '0')).join('\n')).length, Core.PALETTE_MAX);
 // presets: palettes fit a project file, and every subject's starting choices exist
 const Presets = require('./presets.js');
 for (const [name, hexes] of Object.entries(Presets.palettes)) assert.ok(hexes.length <= 96 && new Set(hexes).size === hexes.length && hexes.every(c => /^#[0-9a-f]{6}$/.test(c)), name);
@@ -290,6 +313,19 @@ const kit = require('./draw.js');
   assert.equal(full.filter((c, i) => c !== empty[i]).length, 15); // half of the 10 inner columns, 3 rows deep
 }
 
+// every script the editor's Generate panel offers draws with its starting options, and with each other choice of its drop-downs
+{
+  const { script } = require('./forge.js');
+  (async () => {
+    for (const [label, s] of Object.entries(Presets.scripts)) {
+      const first = Object.fromEntries(Object.entries(s.options).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]));
+      const quick = { ...first, ...(Array.isArray(s.options.dirs) && { dirs: s.options.dirs.at(-1) }) }; // the other choices in one direction, to keep this fast
+      const sets = [first, ...Object.entries(s.options).flatMap(([k, v]) => Array.isArray(v) ? v.slice(1).map(alt => ({ ...quick, [k]: alt })) : [])];
+      for (const set of sets) assert.ok((await script(path.join(__dirname, s.file), set)).length, `${label} ${JSON.stringify(set)}`);
+      assert.ok(s.about, label);
+    }
+  })().catch(err => { console.error(err); process.exitCode = 1; });
+}
 // forge.js with sprite scripts: one script, several sprites, a folder per sprite, then a pack to sell
 const made = fs.mkdtempSync(path.join(os.tmpdir(), 'forge-test-')), in2 = name => path.join(made, name);
 try {
@@ -360,6 +396,16 @@ const http = require('node:http'), { spawn } = require('node:child_process'), { 
     assert.equal(renamed.statusCode, 403);
     renamed.resume();
     assert.equal(seen.length, 2); // refused requests never reach OpenRouter
+    // the free generator: only scripts listed in presets.js run, only for this page, and what comes back opens as a project
+    const draw = (body, origin = base) => fetch(base + '/api/script', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body) });
+    const slime = await draw({ file: 'sprites/examples/slime.js', set: { name: 'blob', gel: '#ff0000' } }), made = (await slime.json()).sprites.map(Core.parseProject);
+    assert.deepEqual([slime.status, made.length, made[0].name, made[0].tags.map(t => t.name)], [200, 1, 'blob', ['idle', 'walk', 'attack', 'hurt', 'death']]);
+    assert.equal((await draw({ file: 'sprites/examples/slime.js', set: {} }, 'http://evil.example')).status, 403);
+    assert.equal((await draw({ file: 'server.js', set: {} })).status, 400);
+    assert.equal((await draw({ file: '../../etc/passwd', set: {} })).status, 400);
+    assert.equal((await draw({ file: 'sprites/examples/slime.js', set: { gel: { toString: 1 } } })).status, 400);
+    assert.equal((await draw({ file: 'sprites/examples/slime.js', set: { palette: '/etc/hosts' } })).status, 400); // an option presets.js does not list
+    assert.match((await (await draw({ file: 'sprites/dwarf.js', set: { scheme: 'nope' } })).json()).error, /no scheme "nope"/); // a script's own complaint reaches the page
   } finally { child.kill(); fake.close(); fake.closeAllConnections(); }
   // forge.js --make: stills, turns and animations come from the models, west is east mirrored, and a second run reuses the pictures
   const asked = [], blob = shift => { // a red block with a blue nose on its right, on white: lopsided, so a mirrored frame can be told apart

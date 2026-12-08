@@ -8,6 +8,11 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 macos.swift -o "$APP/Contents/MacOS/PixelSpriteForge"
 cp index.html core.js presets.js app.js level.js server.js gen.js "$APP/Contents/Resources/"
+# the free generator: forge.js runs the sprite scripts with the drawing kit
+cp forge.js draw.js rig.js world.js ui.js "$APP/Contents/Resources/"
+mkdir -p "$APP/Contents/Resources/sprites/examples"
+cp sprites/*.js "$APP/Contents/Resources/sprites/"
+cp sprites/examples/*.js "$APP/Contents/Resources/sprites/examples/"
 # icon.png (1024px, made with Codex image generation) -> AppIcon.icns
 SET="build/AppIcon.iconset"; rm -rf "$SET"; mkdir -p "$SET"
 for n in 16 32 128 256 512; do
@@ -24,7 +29,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
   <key>CFBundleExecutable</key><string>PixelSpriteForge</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleShortVersionString</key><string>1.1</string>
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>

@@ -15,8 +15,21 @@ node test.js                                            # tests
 ## Three ways in
 
 - **Editor** (`index.html`, `app.js`): layers, frames, tags, palettes, onion skin and a small test level that walks your sprite around. `node server.js` serves it on this computer only; `PORT` picks another port.
-- **Sprite scripts** (`draw.js`): a JS file that exports `(kit, options) => sprite | sprite[]`. Free, repeatable, no AI image model. Examples in `sprites/` and `sprites/examples/`.
-- **Image models** (optional, costs money): `node forge.js --make "a knight" --out build` or the editor's Generate panel. Needs `OPENROUTER_API_KEY`. The key stays on the server and never reaches the web page.
+- **Sprite scripts** (`draw.js`): a JS file that exports `(kit, options) => sprite | sprite[]`. Free, repeatable, no AI image model. Examples in `sprites/` and `sprites/examples/`. The editor's **Generate** panel runs the ones listed in `presets.js` (`scripts`) with colour pickers and drop-downs for their options, and redraws as you change them.
+- **Image models** (optional, costs money): `node forge.js --make "a knight" --out build` or the Generate panel's "Image model" tab. Needs `OPENROUTER_API_KEY`. The key stays on the server and never reaches the web page.
+
+## Editor
+
+| | |
+|---|---|
+| Draw | Pencil (pixel-perfect: no doubled corners), eraser, fill (Shift recolours every pixel of that colour), shade (left lightens, right darkens), line, rectangle, ellipse; brush size, dither, mirror. Right-click uses the secondary colour, Alt-click picks one. |
+| Select | Box select, move, cut/copy/paste, arrow keys nudge. Drawing and filling stay inside the selection. |
+| View | Pinch or Ctrl+wheel zooms at the pointer; hold Space, use the hand tool or the middle button to drag the view. Onion skin shows the frame before in red and the one after in blue. Tile repeats the preview 3 × 3 for seamless tiles. |
+| Sprite menu | Canvas size with an anchor, scale by whole numbers, trim, rotate, flip, outline, replace a colour. |
+| Palette menu | Shades of a colour, palette from the sprite, snap the sprite to the palette, reduce colours, load and save `.hex` (Lospec) and `.gpl` (GIMP) palettes. |
+| Files | Opens projects, pictures, sprite sheets and animated GIFs. Exports PNG, sprite sheets (one row per tag, with JSON) and GIFs. Autosaves in the browser. |
+
+Press `?` in the editor for every shortcut.
 
 ## forge.js
 

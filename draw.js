@@ -10,17 +10,7 @@ const u32 = hex => { if (!u32s.has(hex)) u32s.set(hex, Core.hexToU32(hex)); retu
 const solid = c => c >>> 24 >= 128;
 
 // Darker (steps below 0) or lighter the way pixel artists shade: shadows drift toward blue-violet and gain colour, lights drift toward yellow and lose it
-function tone(hex, steps) {
-  if (!steps) return hex;
-  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  let l = (max + min) / 2, s = d ? d / (1 - Math.abs(2 * l - 1) || 1) : 0, h = 60 * (!d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4);
-  const turn = clamp(((steps < 0 ? 255 : 50) - h + 540) % 360 - 180, -70, 70), n = Math.abs(steps); // capped, or skin shadows turn pink
-  h = (h + turn * Math.min(1, n * 0.1) + 360) % 360;
-  l = clamp(l + steps * 0.09, 0.04, 0.96); s = clamp(s + (steps < 0 ? 0.04 : -0.06) * n, 0, 1);
-  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs(h / 60 % 2 - 1)), m = l - c / 2, k = h / 60 | 0;
-  const rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][k % 6];
-  return '#' + rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
-}
+const { tone } = Core; // lighter and darker shades; lives in core.js so the editor's shade tool matches the scripts
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join(''); // t = 0 gives a, 1 gives b
 const ramp = (hex, n = 4) => Array.from({ length: n }, (_, i) => tone(hex, i - (n >> 1))); // n = 4: two shadows, the colour itself, one light
 const rng = seed => () => (seed = seed * 1103515245 + 12345 >>> 0) / 4294967296; // the same numbers every run, so a script always draws the same sprite
