@@ -20,6 +20,12 @@ node test.js                                            # tests
 
 ## Editor
 
+**Generate → Chunky battle unit** draws an original 40×32 sprite locally. Mix a plume, hood, topknot or wizard hat with a sword, spear, bow or staff. Use **Loop** to check idle, walk, attack, hurt or death before clicking the preview to edit all five animations.
+
+```sh
+node forge.js sprites/examples/chunky.js --set head=hood --set weapon=bow --out build
+```
+
 | | |
 |---|---|
 | Draw | Pencil (pixel-perfect: no doubled corners), eraser, fill (Shift recolours every pixel of that colour), shade (left lightens, right darkens), line, rectangle, ellipse; brush size, dither, mirror. Right-click uses the secondary colour, Alt-click picks one. |

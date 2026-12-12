@@ -329,6 +329,25 @@ const kit = require('./draw.js');
   assert.equal(full.filter((c, i) => c !== empty[i]).length, 15); // half of the 10 inner columns, 3 rows deep
 }
 
+// The largest hats and longest reaches still need a complete outline, and every fall lands at the same anchor.
+{
+  const make = require('./sprites/examples/chunky.js'), { head, weapon } = Presets.scripts['Chunky battle unit'].options;
+  for (const hat of head) for (const item of weapon) {
+    const d = make(kit, { head: hat, weapon: item }).doc();
+    assert.deepEqual(d.tags.map(t => t.name), ['idle', 'walk', 'attack', 'hurt', 'death']);
+    const boxes = d.frames.map(([px]) => Core.bounds(px, d.w, d.h));
+    for (const [i, b] of boxes.entries()) {
+      assert.ok(b && b.x > 0 && b.y > 0 && b.x + b.w < d.w && b.y + b.h < d.h, `${hat} ${item} frame ${i} clipped`);
+    }
+    const bottom = b => b.y + b.h - 1;
+    assert.equal(bottom(boxes[0]), d.anchor.y);
+    assert.equal(bottom(boxes.at(-1)), d.anchor.y);
+    assert.ok(boxes.at(-1).w > boxes.at(-1).h);
+    const attack = d.tags.find(t => t.name === 'attack');
+    assert.ok(boxes.slice(attack.from, attack.to + 1).some(b => b.x + b.w > boxes[0].x + boxes[0].w));
+  }
+}
+
 // every script the editor's Generate panel offers draws with its starting options, and with each other choice of its drop-downs
 {
   const { script } = require('./forge.js');

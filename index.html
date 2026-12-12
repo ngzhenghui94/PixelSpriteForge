@@ -113,6 +113,12 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
 .grid button { padding:4px; display:grid; gap:4px; }
 .grid canvas { display:block; width:100%; aspect-ratio:1; object-fit:contain; }
 .grid small { color:var(--dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#genMade button:only-child { grid-column:1 / -1; min-width:0; grid-template-columns:minmax(0,1fr); }
+#genMade button:only-child canvas { height:clamp(160px,36vh,320px); height:round(down,clamp(160px,36vh,320px),32px); aspect-ratio:auto; background-size:32px 32px; }
+#genLoop { max-width:160px; }
+#genFree .row label { justify-content:flex-start; }
+#genFree { overflow:auto; }
+#genMade { flex-shrink:0; }
 </style>
 </head>
 <body>
@@ -209,7 +215,10 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
     <p class="hint" id="genAbout"></p>
     <div id="genOpts"></div>
     <div id="genMade" class="grid"></div>
-    <p class="hint" id="genMadeNote"></p>
+    <div class="row">
+      <label hidden>Loop <select id="genLoop"></select></label>
+      <p class="hint" id="genMadeNote" role="status"></p>
+    </div>
   </section>
   <section id="genPaid" hidden>
     <div class="row">

@@ -477,6 +477,7 @@ const genError = err => err instanceof TypeError || err instanceof SyntaxError ?
 const isColour = v => /^#[0-9a-f]{6}$/i.test(v);
 function genFields() { // one control per option of the chosen script; what kind follows from the option's starting value
   const s = Presets.scripts[$('genScript').value];
+  $('genLoop').replaceChildren();
   $('genAbout').textContent = s.about;
   $('genOpts').replaceChildren(...Object.entries(s.options).map(([key, v]) => {
     const list = Array.isArray(v), text = !list && typeof v === 'string' && !isColour(v);
@@ -504,32 +505,49 @@ async function genBuild() {
     const r = await fetch('api/script', POST({ file: s.file, set })), d = await r.json();
     if (!r.ok) throw new Error(d.error);
     made = d.sprites.map(parseProject);
-    note = `Free and instant: change anything above and it is drawn again. Click ${made.length > 1 ? 'a sprite' : 'it'} to open it in the editor (Undo brings your old sprite back).`;
+    note = `Click ${made.length > 1 ? 'a sprite' : 'the sprite'} to edit it. Undo restores your previous sprite.`;
   } catch (err) { note = `Could not draw it: ${genError(err)}`; }
   if (mine !== genAsked) return; // a newer choice is already on its way
   genMade = made; $('genMadeNote').textContent = note;
   genShow();
 }
-function genShow() { // each sprite plays every frame in turn, each for its own time: a look at all its animations
-  clearInterval(genTimer);
+function genShow() {
+  clearTimeout(genTimer);
+  if (!$('gen').open || $('genFree').hidden) return;
+  const loop = $('genLoop'), tags = genMade.length === 1 ? genMade[0].tags : [], selected = loop.value;
+  loop.parentElement.hidden = !tags.length;
+  loop.replaceChildren(el('option', { value: '', textContent: 'All frames' }), ...tags.map(t => el('option', { value: t.name, textContent: t.name })));
+  const tag = tags.find(t => t.name === selected);
+  if (tag) loop.value = selected;
+  const seq = tag && Core.tagFrames(tag);
   const cells = genMade.map(d => {
     const c = el('canvas', { width: d.w, height: d.h }), b = el('button', { title: 'Open in the editor' });
     b.append(c, el('small', { textContent: `${d.name} · ${d.w}×${d.h} · ${d.frames.length} frame${d.frames.length > 1 ? 's' : ''}` }));
     b.onclick = () => { $('gen').close(); load(d); };
-    return { d, b, ctx: c.getContext('2d'), k: -1, wait: 0 };
+    return { d, b, ctx: c.getContext('2d'), k: 0, wait: 0 };
   });
   $('genMade').replaceChildren(...cells.map(c => c.b));
-  const tick = () => cells.forEach(c => {
-    if ((c.wait -= 60) > 0) return;
-    c.k = (c.k + 1) % c.d.frames.length; c.wait = c.d.durations[c.k];
-    c.ctx.putImageData(new ImageData(new Uint8ClampedArray(Core.composite(c.d.frames[c.k], c.d.layers, c.d.w, c.d.h).buffer), c.d.w, c.d.h), 0, 0);
-  });
-  tick(); genTimer = setInterval(tick, 60);
+  // Wake at the next frame boundary, so a short impact frame doesn't last an extra timer tick.
+  function tick(elapsed) {
+    let next = Infinity;
+    for (const c of cells) {
+      const { d } = c;
+      if ((c.wait -= elapsed) <= 0) {
+        const frame = seq ? seq[c.k] : c.k, n = seq ? seq.length : d.frames.length;
+        c.k = (c.k + 1) % n;
+        c.wait = n > 1 ? d.durations[frame] : Infinity;
+        c.ctx.putImageData(new ImageData(new Uint8ClampedArray(Core.composite(d.frames[frame], d.layers, d.w, d.h).buffer), d.w, d.h), 0, 0);
+      }
+      next = Math.min(next, c.wait);
+    }
+    if (next < Infinity) genTimer = setTimeout(tick, next, next);
+  }
+  tick(0);
 }
 function genTab(paid) {
   $('genFree').hidden = paid; $('genPaid').hidden = !paid;
   $('tabFree').setAttribute('aria-pressed', !paid); $('tabPaid').setAttribute('aria-pressed', paid);
-  if (paid) clearInterval(genTimer); else genShow();
+  if (paid) clearTimeout(genTimer); else genShow();
 }
 
 // ---- generator, paid half: server.js asks OpenRouter for pictures, and each one becomes a sprite through the same steps as Pixelate ----
@@ -767,7 +785,8 @@ $('genScript').onchange = genFields;
 const genSoon = () => { clearTimeout(genWait); genWait = setTimeout(genBuild, 120); };
 $('genOpts').addEventListener('input', e => { if (e.target.type !== 'text') genSoon(); });
 $('genOpts').addEventListener('change', e => { if (e.target.type === 'text') genSoon(); });
-$('gen').addEventListener('close', () => clearInterval(genTimer));
+$('genLoop').onchange = genShow;
+$('gen').addEventListener('close', () => clearTimeout(genTimer));
 $('genSubject').onchange = genPreset;
 $('genSize').onchange = $('genPalette').onchange = $('genCut').onchange = genDraw;
 $('genWhat').onkeydown = e => { if (e.key === 'Enter') genRun(); };

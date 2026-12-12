@@ -17,6 +17,8 @@ const Presets = {
   // "options" what it can be asked for. An option's starting value picks its control: '#rrggbb' a colour, a list a drop-down
   // (the first entry is the default, '' means none), true/false a tick box, a number or any other text a box to type in.
   scripts: {
+    'Chunky battle unit': { file: 'sprites/examples/chunky.js', about: 'A tiny side-view fighter with a bold outline. Choose a headpiece and weapon, then preview each move.',
+      options: { name: 'vanguard', head: ['plume', 'hood', 'knot', 'wizard'], weapon: ['sword', 'spear', 'bow', 'staff'], skin: '#ffe3be', armour: '#5589a5', scarf: '#e44a3d', hair: '#493443' } },
     'Hero, 8 directions': { file: 'sprites/examples/rigged.js', about: 'A character on a 3D skeleton, drawn facing every direction with idle, walk, run, attack, hurt and death. Change "anims" to pick the moves, as words: attack=quick heavy slash.',
       options: { name: 'knight', height: 40, dirs: [8, 4, 1], view: ['top', 'iso', 'low', 'side'], style: ['soft', 'bold'], weapon: ['sword', 'spear', 'axe', 'staff', 'rifle', 'smg', 'mg', 'sniper', 'launcher', 'flamer', ''], hat: ['', 'helmet', 'cap', 'beret', 'boonie'], hairStyle: ['short', 'long', 'none'],
         skin: '#e8b796', hair: '#8f563b', shirt: '#3a4466', pants: '#5a4a3a', boots: '#3f2832', gloves: '#743f39', anims: 'idle,walk,run,attack=heavy overhead slash,hurt,death' } },
