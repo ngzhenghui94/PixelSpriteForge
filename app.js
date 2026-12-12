@@ -489,6 +489,24 @@ function genFields() { // one control per option of the chosen script; what kind
     row.append(input);
     return row;
   }));
+  $('genFree').classList.toggle('maker', !!s.looks);
+  $('heroLooks').hidden = $('genRandom').hidden = !s.looks;
+  if (s.looks) {
+    const fields = $('genOpts').querySelectorAll('[data-key]');
+    $('heroLooks').replaceChildren(el('span', { textContent: 'Start with' }), ...Object.entries(s.looks).map(([name, look]) =>
+      el('button', { textContent: name, onclick() {
+        for (const field of fields) {
+          const key = field.dataset.key, options = s.options[key];
+          if (Array.isArray(options)) field.selectedIndex = options.indexOf(look[key] ?? options[0]);
+          else if (isColour(options)) field.value = look[key] ?? options;
+        }
+        genBuild();
+      } })));
+    $('genRandom').onclick = () => {
+      for (const field of fields) if (field.options) field.selectedIndex = Math.floor(Math.random() * field.options.length);
+      genBuild();
+    };
+  }
   $('genShuffle').hidden = !Object.values(s.options).some(isColour);
   genBuild();
 }
@@ -514,7 +532,8 @@ async function genBuild() {
 function genShow() {
   clearTimeout(genTimer);
   if (!$('gen').open || $('genFree').hidden) return;
-  const loop = $('genLoop'), tags = genMade.length === 1 ? genMade[0].tags : [], selected = loop.value;
+  const loop = $('genLoop'), tags = genMade.length === 1 ? genMade[0].tags : [];
+  const selected = !loop.options.length && $('genFree').classList.contains('maker') ? 'idle' : loop.value;
   loop.parentElement.hidden = !tags.length;
   loop.replaceChildren(el('option', { value: '', textContent: 'All frames' }), ...tags.map(t => el('option', { value: t.name, textContent: t.name })));
   const tag = tags.find(t => t.name === selected);

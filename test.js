@@ -348,6 +348,23 @@ const kit = require('./draw.js');
   }
 }
 
+// Optional gear can be removed without erasing a hand. Tall hats and long props fit even in motion.
+{
+  const make = require('./sprites/examples/hero.js');
+  const equipped = make(kit, { crown: 'wizard', back: 'wings', weapon: 'spear' });
+  const bare = make(kit, { crown: 'wizard', back: '', weapon: '', shield: '' });
+  for (const [i, frame] of equipped.frames.entries()) {
+    const b = Core.bounds(Core.composite(frame, equipped.layers, 64, 64), 64, 64);
+    assert.ok(b.x > 0 && b.y > 0 && b.x + b.w < 64 && b.y + b.h < 64, `hero frame ${i} clipped`);
+    for (const name of ['Back', 'Weapon', 'Shield']) {
+      const layer = equipped.layers.findIndex(l => l.name === name);
+      assert.ok(frame[layer].some(Boolean) && !bare.frames[i][layer].some(Boolean), `${name} frame ${i}`);
+    }
+  }
+  const body = equipped.layers.findIndex(l => l.name === 'Body');
+  assert.deepEqual(equipped.frames[0][body], bare.frames[0][body]);
+  assert.throws(() => make(kit, { crown: '__proto__' }), /Invalid crown/);
+}
 // every script the editor's Generate panel offers draws with its starting options, and with each other choice of its drop-downs
 {
   const { script } = require('./forge.js');

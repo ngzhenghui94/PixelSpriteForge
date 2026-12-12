@@ -20,6 +20,8 @@ node test.js                                            # tests
 
 ## Editor
 
+**Generate → Hero Maker** starts with a Knight, Ranger, Oracle or Reaver. Mix parts, randomise equipment or shuffle colours. Pick a loop to preview, then click the hero to edit its layers. Save the project to keep the layers, or export a flattened sprite sheet or GIF.
+
 **Generate → Samurai (Ronin)** draws a 120×84 fighter with a silver topknot and pleated hakama. Change the hair, robe, trousers, sash and skin colours independently.
 
 **Generate → Chunky battle unit** draws an original 40×32 sprite locally. Mix a plume, hood, topknot or wizard hat with a sword, spear, bow, staff, axe, hammer, mace or trident. Use **Loop** to check idle, walk, attack, hurt or death before clicking the preview to edit all five animations.

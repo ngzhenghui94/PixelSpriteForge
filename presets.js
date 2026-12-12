@@ -19,6 +19,17 @@ const Presets = {
   scripts: {
     'Chunky battle unit': { file: 'sprites/examples/chunky.js', about: 'A tiny side-view fighter with a bold outline. Choose a headpiece and weapon, then preview each move.',
       options: { name: 'vanguard', head: ['plume', 'hood', 'knot', 'wizard'], weapon: ['sword', 'spear', 'bow', 'staff', 'axe', 'hammer', 'mace', 'trident'], skin: '#ffe3be', armour: '#5589a5', scarf: '#e44a3d', hair: '#493443' } },
+    'Hero Maker': { file: 'sprites/examples/hero.js', about: 'Mix parts across eight animations. Back, body, head, weapon and shield stay on separate layers.',
+      options: { name: 'hero', ears: ['human', 'elf', 'fin'], style: ['swept', 'braid', 'crest', 'cropped', ''], crown: ['', 'circlet', 'helm', 'hood', 'horns', 'wizard'],
+        face: ['', 'mask', 'beard', 'visor'], outfit: ['plate', 'leather', 'robes', 'scales'], cuffs: ['steel', 'wraps', 'gold'],
+        back: ['cape', 'wings', 'quiver', ''], weapon: ['sword', 'axe', 'staff', 'spear', 'bow', ''], shield: ['kite', 'round', ''],
+        skin: '#ecaa79', hair: '#f5be61', eyes: '#49d3c2', armour: '#527da9', cloth: '#bc3848', trim: '#ffd16b' },
+      looks: {
+        Knight: {},
+        Ranger: { ears: 'elf', style: 'braid', crown: 'hood', outfit: 'leather', cuffs: 'wraps', back: 'quiver', weapon: 'bow', shield: '', hair: '#dd7636', armour: '#83573e', cloth: '#39836c' },
+        Oracle: { ears: 'fin', style: 'crest', crown: 'circlet', outfit: 'robes', cuffs: 'gold', back: 'wings', weapon: 'staff', shield: '', skin: '#829ddb', hair: '#dbf3ff', armour: '#5a3d98', cloth: '#288aac' },
+        Reaver: { style: 'cropped', crown: 'horns', face: 'beard', outfit: 'scales', back: '', weapon: 'axe', shield: 'round', skin: '#b77658', hair: '#a03c30', armour: '#59627c', cloth: '#5e344f' },
+      } },
     'Hero, 8 directions': { file: 'sprites/examples/rigged.js', about: 'A character on a 3D skeleton, drawn facing every direction with idle, walk, run, attack, hurt and death. Change "anims" to pick the moves, as words: attack=quick heavy slash.',
       options: { name: 'knight', height: 40, dirs: [8, 4, 1], view: ['top', 'iso', 'low', 'side'], style: ['soft', 'bold'], weapon: ['sword', 'spear', 'axe', 'staff', 'rifle', 'smg', 'mg', 'sniper', 'launcher', 'flamer', ''], hat: ['', 'helmet', 'cap', 'beret', 'boonie'], hairStyle: ['short', 'long', 'none'],
         skin: '#e8b796', hair: '#8f563b', shirt: '#3a4466', pants: '#5a4a3a', boots: '#3f2832', gloves: '#743f39', anims: 'idle,walk,run,attack=heavy overhead slash,hurt,death' } },
