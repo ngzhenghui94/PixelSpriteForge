@@ -22,6 +22,8 @@ const Presets = {
     'Hero, 8 directions': { file: 'sprites/examples/rigged.js', about: 'A character on a 3D skeleton, drawn facing every direction with idle, walk, run, attack, hurt and death. Change "anims" to pick the moves, as words: attack=quick heavy slash.',
       options: { name: 'knight', height: 40, dirs: [8, 4, 1], view: ['top', 'iso', 'low', 'side'], style: ['soft', 'bold'], weapon: ['sword', 'spear', 'axe', 'staff', 'rifle', 'smg', 'mg', 'sniper', 'launcher', 'flamer', ''], hat: ['', 'helmet', 'cap', 'beret', 'boonie'], hairStyle: ['short', 'long', 'none'],
         skin: '#e8b796', hair: '#8f563b', shirt: '#3a4466', pants: '#5a4a3a', boots: '#3f2832', gloves: '#743f39', anims: 'idle,walk,run,attack=heavy overhead slash,hurt,death' } },
+    'Samurai (Ronin)': { file: 'sprites/examples/ronin.js', about: 'A silver-haired samurai in layered robes and pleated hakama. Choose colours and preview each move.',
+      options: { name: 'ronin', hair: '#b4c7db', robe: '#374665', trousers: '#333942', sash: '#ad3930', skin: '#e6a474' } },
     'Swordsman, side view': { file: 'sprites/swordsman.js', about: 'A hand-posed side-view fighter with idle, walk, attack, hurt and death. Swap the weapon, hat and colours to build a whole cast on one body.',
       options: { name: 'swordsman', weapon: ['katana', 'spear', 'bow', 'staff'], hat: ['', 'kasa', 'hood', 'point'], dual: false, long: true, beard: false, skull: false, skin: '#e8b796', hair: '#c0cbdc', armour: '#3a4466', trousers: '#6b5a3c', scarf: '#b4202a', boots: '#5a3a2a', steel: '#dfe6f0' } },
     'Battle unit, chibi': { file: 'sprites/examples/battler.js', about: 'A chibi side-view battle unit with idle, walk, attack, hurt and death.',
