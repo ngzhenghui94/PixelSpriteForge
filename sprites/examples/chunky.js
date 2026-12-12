@@ -32,8 +32,28 @@ module.exports = ({ sprite, mix }, o = {}) => {
       'ddaaaaaaaaaaaaddddd', '..ddkkkkkkkkkkkkk', '...dhhh',
     ],
   };
+  const mace = ['...w', '.w.m.w', '..wmm', 'wmwgamw', '..mad', '.m.d.m', '...m'];
+  const heavy = {
+    axe: {
+      raised: ['.....w', '....gmw', '.mmggmmw', '.ddogamw', '....aamw', '.....mw', '.....w'],
+      swung: ['..mm', '..md', '.gggo', '.maaam', 'wmmmmmw', '.wwwww'],
+    },
+    hammer: {
+      raised: ['ww...ww', 'wmwwwmm', 'wmagmad', 'wmaoadm', 'mmddddd', 'md...md'],
+      swung: ['wwwww', 'wmmmd', '.mad', '.ggo', '.mad', 'wmmmd', 'mmddd'],
+    },
+    mace: { raised: mace, swung: mace },
+  };
+  const dropped = {
+    sword: ['...g', 'ttogwwwwwwww', '...gmmmmmm'],
+    bow: ['tmmmmmmmmmt', '.g.......g', '..ttogott'],
+    staff: ['............pg', 'tttttttttttgrwp', '............fg'],
+    spear: ['................w', 'tttttttttttttrgwwww', '.............fomm'],
+    trident: ['..............ggggw', '.............go', 'ttttttttttttrgoggggw', '.............go', '..............oooom'],
+  };
   if (!Object.hasOwn(hats, head)) throw new Error(`Unknown head: ${head}`);
-  if (!['sword', 'spear', 'bow', 'staff'].includes(weapon)) throw new Error(`Unknown weapon: ${weapon}`);
+  if (typeof weapon !== 'string' || !(Object.hasOwn(dropped, weapon) || Object.hasOwn(heavy, weapon))) throw new Error(`Unknown weapon: ${weapon}`);
+  const club = heavy[weapon];
   const x0 = 17, floor = 28, s = sprite({ name, w: 40, h: 32, anchor: [x0, floor] });
   function figure(a, { dx = 0, bob = 0, step = 0, lift = 0, wind = 0, blink = false, strike = 0, down = false } = {}) {
     const x = x0 + dx, y = floor - 8 + bob, stamp = (rows, u, v) => a.stamp(rows, x + u, y + v, colours);
@@ -66,11 +86,19 @@ module.exports = ({ sprite, mix }, o = {}) => {
       a.line(x + u - 4, y + 6, x + u, y - 4, wood);
       stamp(['..p', '.pwr', 'gprrg', 'ogfgo', '.ogo'], u - 2, -8);
       hand(u - 3, 2);
-    } else if (weapon === 'spear') {
+    } else if (weapon === 'spear' || weapon === 'trident') {
       const u = hit ? 6 : swing ? -2 : 2, v = hit ? 2 : swing ? 1 : -1;
       a.line(x + u - 10, y + 4, x + u + 7, y + v, wood);
-      stamp(['..w', 'rgwwww', 'foomm', '..m'], u + 6, v - 1);
+      if (weapon === 'trident') stamp(['..ggggw', '.go', 'rgoggggw', '.oo', '..oooom'], u + (hit ? 4 : 7), v - 2);
+      else stamp(['..w', 'rgwwww', 'foomm', '..m'], u + 6, v - 1);
       hand(u - 2, 3); hand(u + 3, hit ? 2 : 1);
+    } else if (club) {
+      const back = swing || strike === 1, grip = back ? -8 : 5;
+      const u = hit ? 13 : back ? -10 : 12, v = hit ? strike - 1 : swing ? -7 : -4;
+      a.line(x + grip, y + 2, x + u, y + v, wood, 2);
+      if (hit) stamp(club.swung, u - (weapon === 'hammer' ? 2 : 3), v - 3);
+      else stamp(club.raised, u - 3, v - 3);
+      hand(grip, 2);
     } else {
       if (swing || strike === 1) {
         stamp(['..w', '..wm', '..wm', '..wm', '..wm', '..wm', '..wm', '.gggg', '..o'], -9, -7);
@@ -91,11 +119,15 @@ module.exports = ({ sprite, mix }, o = {}) => {
     const i = pose.strike;
     if (i !== 3 && i !== 4) return;
     const x = x0 + pose.dx, y = floor - 6 + pose.bob;
-    if (weapon === 'sword') {
+    if (weapon === 'sword' || weapon === 'axe') {
       const arc = ['www', '..www', '...ggww', '.....ggw', '......ggw', '.......ggw', '........gw', '........ggw', '.........gw', '.........gw', '.........ww', '.........w', '........w'];
       a.stamp(i === 3 ? arc : arc.slice(7), x + 6, y - (i === 3 ? 10 : 3), colours);
+    } else if (club) {
+      a.stamp(i === 3 ? ['..w', '.g', '', '..ww', '', '.g', '..w'] : ['.g', '', '', '', '.w'], x + 15, y - 3, colours);
     } else if (weapon === 'staff') {
       a.stamp(['..w', '.pwp', 'wwwww', '.pwp', '..w'], x + (i === 3 ? 11 : 14), y - 10, colours);
+    } else if (weapon === 'trident') {
+      a.stamp(['.w', 'w', '', '', '', 'w', '.w'], x + (i === 3 ? 15 : 17), y - 3, colours);
     } else {
       a.stamp(['...w', 'wwwww', '...w'], x + (i === 3 ? 12 : 14), y - 1, colours);
     }
@@ -110,16 +142,13 @@ module.exports = ({ sprite, mix }, o = {}) => {
   s.anim('death', 5, [120, 160, 90, 100, 480], (a, t, i) => {
     if (!i) return draw(a, { dx: -1, blink: true });
     // Drop the prop before the fall, so the figure lands on the ground rather than balancing on the tip.
-    const dropped = {
-      sword: ['...g', 'ttogwwwwwwww', '...gmmmmmm'],
-      bow: ['tmmmmmmmmmt', '.g.......g', '..ttogott'],
-      staff: ['............pg', 'tttttttttttgrwp', '............fg'],
-      spear: ['................w', 'tttttttttttttrgwwww', '.............fomm'],
-    };
     const fallen = figure(a.blank(), { down: true, blink: true });
     const tipped = i === 1 ? fallen : fallen.turn(30 * (i - 1), x0, 16, 2 * (i - 1));
     const bottom = Math.floor(tipped.data.findLastIndex(c => c) / a.w);
-    a.draw(tipped, 0, floor - 1 - bottom).stamp(dropped[weapon], 4, floor - 3, colours).outline(ink);
+    a.draw(tipped, 0, floor - 1 - bottom);
+    if (club) a.line(4, floor - 4, 13, floor - 4, wood, 2).stamp(club.swung, 11, floor - club.swung.length, colours);
+    else a.stamp(dropped[weapon], 4, floor - dropped[weapon].length, colours);
+    a.outline(ink);
   });
   return s;
 };
