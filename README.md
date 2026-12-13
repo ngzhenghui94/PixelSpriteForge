@@ -22,7 +22,7 @@ node test.js                                            # tests
 
 **Generate → Hero Maker** starts with seven portraits. Use **Appearance**, **Gear** and **Colours** to change one part or shuffle a group. Choose **compact** for a tiny hero or **classic** for taller proportions. Pick a loop and drag the frame slider to hold a pose while you edit. Switch between the landscape and transparency grid with the button in the preview. Neither background is exported.
 
-Choose **Open in editor** or click the hero to edit all 10 layers. Undo restores your previous sprite. Save the project to keep the layers, or export a flattened sprite sheet or GIF. Both builds use 64×64 frames.
+Click a pose in the preview strip or use the slider’s arrow keys to pause. **Open in editor** takes you straight to that frame with all 10 layers. Undo restores your previous sprite. Save the project to keep the layers, or export a flattened sprite sheet or GIF. Both builds use 64×64 frames.
 
 **Generate → Samurai (Ronin)** draws a 120×84 fighter with a silver topknot and pleated hakama. Change the hair, robe, trousers, sash and skin colours independently.
 

@@ -41,7 +41,8 @@ const selFrames = () => { const n = doc.frames.length - 1, a = range ? Math.min(
 const loopFrames = () => doc.tags[playTag] ? Core.tagFrames(doc.tags[playTag]) : doc.frames.map((_, i) => i);
 
 // ---- history ----
-const snap = () => ({ doc: { ...doc, layers: doc.layers.map(l => ({ ...l })), frames: doc.frames.map(f => f.slice()), durations: doc.durations.slice(), tags: doc.tags.map(t => ({ ...t })), palette: doc.palette.slice() }, fi, li });
+const copyDoc = d => ({ ...d, layers: d.layers.map(l => ({ ...l })), frames: d.frames.map(f => f.slice()), durations: d.durations.slice(), tags: d.tags.map(t => ({ ...t })), palette: d.palette.slice() });
+const snap = () => ({ doc: copyDoc(doc), fi, li });
 function commit(s = snap()) { undo.push(s); if (undo.length > 100) undo.shift(); redo.length = 0; }
 const redraw = (w, h) => doc.w !== w || doc.h !== h ? acts.fit() : refresh(); // a different canvas size needs a new zoom
 function edit(fn) { const s = snap(), { w, h } = doc; if (fn() === false) return; commit(s); redraw(w, h); } // fn returns false when it had nothing to do
@@ -51,7 +52,7 @@ function restore(from, to) {
   to.push(snap()); ({ doc, fi, li } = from.pop()); setSel(null); range = null;
   redraw(w, h);
 }
-function load(d) { if (doc) commit(); doc = d; fi = li = 0; range = null; playTag = -1; setSel(null); acts.fit(); } // undoable, so New/Open cannot lose work
+function load(d, frame = 0) { if (doc) commit(); doc = d; fi = frame; li = 0; range = null; playTag = -1; setSel(null); acts.fit(); } // undoable, so New/Open cannot lose work
 
 // ---- drawing to canvases ----
 function stamp(ctx, cel, alpha) {
@@ -524,6 +525,7 @@ function genFields() { // one control per option of the chosen script; what kind
   $('genMade').removeAttribute('aria-busy');
   $('genMadeNote').textContent = '';
   $('heroCount').textContent = '';
+  $('heroPoses').replaceChildren();
   $('heroPlay').disabled = $('heroFrame').disabled = true;
   $('heroName').replaceChildren('Name');
   $('genLoop').replaceChildren();
@@ -599,7 +601,10 @@ async function genBuild() {
   }
   let made = [], note;
   try {
-    const r = await fetch('api/script', POST({ file: s.file, set })), d = await r.json();
+    const r = await fetch('api/script', POST({ file: s.file, set }));
+    if (mine !== genAsked) return;
+    const d = await r.json();
+    if (mine !== genAsked) return;
     if (!r.ok) throw new Error(d.error);
     made = d.sprites.map(parseProject);
     const first = made[0];
@@ -624,9 +629,10 @@ function setHeroPause(paused) {
 }
 function openHero() {
   if ($('heroOpen').disabled) return;
-  genMade[0].name = $('heroName').querySelector('input').value.trim() || 'hero';
+  const hero = copyDoc(genMade[0]);
+  hero.name = $('heroName').querySelector('input').value.trim() || 'hero';
   $('gen').close();
-  load(genMade[0]);
+  load(hero, heroPaused ? +$('heroFrame').dataset.frame : 0);
 }
 function genShow() {
   clearTimeout(genTimer);
@@ -639,20 +645,35 @@ function genShow() {
   const tag = tags.find(t => t.name === selected);
   if (tag) loop.value = selected;
   const seq = tag && Core.tagFrames(tag);
+  const poses = $('heroPoses');
+  poses.replaceChildren();
   const cells = genMade.map(d => {
     const compact = maker && d.anchor.x === 32;
     const c = el('canvas', { width: compact ? 40 : d.w, height: compact ? 36 : d.h }), b = el('button', { title: 'Open in the editor' });
     b.append(c);
+    const draw = frame => new ImageData(new Uint8ClampedArray(Core.composite(d.frames[frame], d.layers, d.w, d.h).buffer), d.w, d.h);
+    const x = compact ? -14 : 0, y = compact ? -26 : 0;
+    let images;
     if (maker) {
       b.disabled = $('heroOpen').disabled;
       b.onclick = openHero;
       $('heroFrame').max = seq ? seq.length : d.frames.length;
       heroPosition = Math.min(heroPosition, +$('heroFrame').max - 1);
+      if (seq) {
+        // Reuse the loop's composited poses for playback instead of flattening ten layers on each tick.
+        images = seq.map(draw);
+        $('heroFrame').style.setProperty('--step', `${100 / seq.length}%`);
+        for (const image of images) {
+          const thumb = el('canvas', { width: c.width, height: c.height });
+          thumb.getContext('2d').putImageData(image, x, y);
+          poses.append(thumb);
+        }
+      }
     } else {
       b.append(el('small', { textContent: `${d.name} · ${d.w}×${d.h} · ${d.frames.length} frame${d.frames.length > 1 ? 's' : ''}` }));
       b.onclick = () => { $('gen').close(); load(d); };
     }
-    return { d, b, ctx: c.getContext('2d'), k: maker ? heroPosition : 0, wait: 0, x: compact ? -14 : 0, y: compact ? -26 : 0 };
+    return { d, b, ctx: c.getContext('2d'), k: maker ? heroPosition : 0, wait: 0, x, y, draw, images };
   });
   $('genMade').replaceChildren(...cells.map(c => c.b));
   // Wake at the next frame boundary, so a short impact frame doesn't last an extra timer tick.
@@ -663,13 +684,17 @@ function genShow() {
       if ((c.wait -= elapsed) <= 0) {
         const frame = seq ? seq[c.k] : c.k, n = seq ? seq.length : d.frames.length;
         if (maker) {
+          poses.querySelector('.current')?.classList.remove('current');
+          poses.children[c.k]?.classList.add('current');
           heroPosition = c.k;
           $('heroFrame').value = c.k + 1;
+          $('heroFrame').dataset.frame = frame;
+          $('heroFrame').setAttribute('aria-valuetext', `Frame ${c.k + 1} of ${n}`);
           $('heroCount').textContent = `${c.k + 1} / ${n}`;
         }
+        c.ctx.putImageData(c.images ? c.images[c.k] : c.draw(frame), c.x, c.y);
         c.k = (c.k + 1) % n;
         c.wait = n > 1 && !(maker && heroPaused) ? d.durations[frame] : Infinity;
-        c.ctx.putImageData(new ImageData(new Uint8ClampedArray(Core.composite(d.frames[frame], d.layers, d.w, d.h).buffer), d.w, d.h), c.x, c.y);
       }
       next = Math.min(next, c.wait);
     }
@@ -683,6 +708,10 @@ function genShow() {
       tick(0);
     };
     $('heroPlay').onclick = () => { setHeroPause(!heroPaused); replay(); };
+    $('heroFrame').onpointerdown = () => {
+      clearTimeout(genTimer);
+      setHeroPause(true);
+    };
     $('heroFrame').oninput = e => {
       heroPosition = +e.target.value - 1;
       if (!heroPaused) setHeroPause(true);

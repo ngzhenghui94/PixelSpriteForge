@@ -124,20 +124,27 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
 #gen.making { width:min(970px,96vw); max-height:96vh; padding:0; gap:0; --dim:#b1b6c6; }
 .making #genHeading, .making #genEnd { padding:14px 20px; }
 .making #genHeading { border-bottom:1px solid var(--line); }
-.making #genScript { appearance:none; width:151px; font-size:19px; font-weight:650; border:0; padding:2px 0; background:transparent; color:var(--text); cursor:pointer; }
+.making #genScript { appearance:none; width:7.1em; font-size:19px; font-weight:650; border:0; padding:2px 0; background:transparent; color:var(--text); cursor:pointer; }
+.making :is(button,select,input) { transition:background-color .14s, border-color .14s, color .14s; }
+.making :is(button,select,input):focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.making :is(button,select):not(:disabled):active { filter:brightness(1.14); }
+.making ::selection { color:var(--bg); background:var(--accent); }
 .making #genChooser { position:relative; }
 .making #genChooser::after { content:""; position:absolute; right:6px; top:35%; width:7px; height:7px; border:solid var(--dim); border-width:0 2px 2px 0; transform:rotate(45deg); pointer-events:none; }
 .making #genScript:hover { color:var(--accent); }
 #gen.making #genFree { display:grid; grid-template-columns:minmax(0,1.42fr) minmax(318px,1fr); grid-template-areas:"roster roster" "stage options"; gap:18px 22px; padding:16px 20px 18px; }
-#heroRoster { grid-area:roster; display:flex; gap:14px; align-items:center; min-width:0; }
-#heroLooks { display:flex; flex:1; min-width:0; overflow-x:auto; background:var(--bg); border-radius:6px; padding:4px; gap:4px; }
-#heroLooks button { flex:1 0 70px; display:grid; justify-items:center; padding:0 0 6px; font-size:12px; color:var(--dim); border-color:transparent; background:none; }
-#heroLooks button::before { content:""; width:64px; height:56px; background:url(heroes.png) var(--offset) -4px / auto 64px no-repeat; image-rendering:pixelated; }
-#heroLooks button:hover { color:var(--text); background:var(--raise); }
-#heroLooks button[aria-pressed=true] { border-color:var(--accent); background:#483924; color:#ffcf8b; font-weight:600; }
-#heroLooks button:focus-visible { outline-offset:-3px; }
+#heroRoster { grid-area:roster; display:flex; gap:4px; min-width:0; background:var(--bg); border-radius:7px; padding:5px; }
+#heroLooks { display:flex; flex:1; min-width:0; overflow-x:auto; scroll-snap-type:x proximity; scrollbar-width:thin; scrollbar-color:var(--line) transparent; gap:4px; }
+#heroRoster button { flex:1 0 70px; display:grid; justify-items:center; align-content:end; gap:0; padding:0 0 7px; font-size:12px; font-weight:500; color:#c6cbd7; border-color:transparent; background:none; scroll-snap-align:start; }
+#heroLooks button::before { content:""; width:88px; height:77px; background:url(heroes.png) calc(var(--offset) * 1.5 - 4px) -9px / auto 96px no-repeat; image-rendering:pixelated; }
+#heroRoster button:hover { color:var(--text); background:var(--raise); }
+#heroLooks button[aria-pressed=true] { border-color:var(--accent); background:#453726; color:#ffd292; font-weight:600; }
+#heroRoster button:focus-visible { outline-offset:-3px; }
+#heroRoster #genRandom { flex:0 0 12%; min-width:80px; background:var(--panel); }
+#genRandom svg { width:25px; height:25px; margin:26px 0; }
+#heroRoster #genRandom:hover { background:var(--raise); border-color:var(--dim); }
 .making .withIcon { display:inline-flex; gap:7px; align-items:center; justify-content:center; padding:7px 12px; }
-.making #genPreview { grid-area:stage; display:flex; flex-direction:column; min-width:0; gap:12px; }
+.making #genPreview { grid-area:stage; display:flex; flex-direction:column; min-width:0; gap:10px; container-type:inline-size; }
 #heroStage { display:contents; }
 .making #heroStage { display:grid; position:relative; flex:1; min-height:262px; background:var(--bg); overflow:hidden; border-radius:6px; isolation:isolate; }
 .making #heroStage::before { content:""; position:absolute; inset:0; background:url(hero-stage.png) center / 100% 100% no-repeat; image-rendering:pixelated; z-index:-1; }
@@ -146,54 +153,89 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
 .making #genMade button { display:block; background:transparent; width:100%; height:100%; border:0; padding:0; }
 .making #genMade button:focus-visible { outline-offset:-3px; }
 .making #genMade button:disabled { opacity:1; cursor:progress; }
+.making #genMade[aria-busy=true]::after { content:"Updating…"; position:absolute; bottom:10px; left:10px; background:#181a27ed; border-radius:4px; padding:4px 8px; font-size:12px; pointer-events:none; animation:heroWait .3s step-end; }
+@keyframes heroWait { from { opacity:0; } to { opacity:1; } }
 .making #genMade button:only-child canvas { width:100%; height:100%; background:none; object-fit:contain; }
 .making #genMade canvas[width="64"] { transform:translateY(-4.5%); }
 .making #genMade canvas[width="40"] { transform:translateY(-2%); }
 #heroBackdrop { position:absolute; right:10px; top:10px; display:grid; place-items:center; width:32px; height:32px; background:#1b1e2ee6; border-color:#ffffff42; }
 #heroBackdrop[aria-pressed=true] { color:var(--accent); border-color:currentColor; }
-.making #genControls { display:flex; flex:1; gap:10px; align-items:center; min-width:0; }
-.making #genControls select { min-height:31px; text-transform:capitalize; }
-#heroPlay { display:grid; place-items:center; padding:6px; }
-#heroFrame { flex:1; min-width:30px; margin:0; accent-color:var(--accent); }
-#heroCount { min-width:5ch; font-variant-numeric:tabular-nums; color:var(--dim); text-align:right; }
+#heroBackdrop:hover { border-color:var(--text); }
+.making #genControls { display:flex; flex:1; gap:9px; align-items:center; min-width:0; min-height:46px; }
+.making #genControls label { color:var(--text); }
+.making #genControls select { min-height:34px; text-transform:capitalize; cursor:pointer; }
+#heroPlay { display:grid; place-items:center; padding:7px; }
+#heroScrub { flex:1; min-width:30px; position:relative; display:grid; align-items:center; height:46px; }
+#heroFrame { width:100%; min-width:0; height:100%; margin:0; accent-color:var(--accent); cursor:pointer; }
+#heroPoses { display:none; }
+#heroCount { min-width:5ch; font-variant-numeric:tabular-nums; color:var(--dim); text-align:right; white-space:nowrap; }
+@container (min-width:418px) {
+  #heroPoses:not(:empty) { position:absolute; inset:0; display:flex; background:var(--bg); border-radius:5px; pointer-events:none; }
+  #heroPoses canvas { min-width:0; width:0; flex:1; height:100%; padding:3px 1px; object-fit:contain; background:none; border:1px solid transparent; border-radius:5px; }
+  #heroPoses .current { border-color:var(--accent); background:#453726; }
+  #heroPoses:not(:empty) + #heroFrame { position:relative; opacity:0; appearance:none; }
+  #heroPoses:not(:empty) + #heroFrame::-webkit-slider-thumb { appearance:none; width:var(--step); height:46px; }
+  #heroPoses:not(:empty) + #heroFrame::-moz-range-thumb { width:var(--step); height:46px; border:0; }
+  #heroScrub:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; border-radius:5px; }
+}
 .making #genMadeNote { margin:0; align-self:center; font-size:12px; line-height:1.4; color:var(--dim); }
 .making #genMadeNote.error { color:#ffac98; flex:1 1 180px; }
 .making #genInspector { grid-area:options; display:flex; flex-direction:column; min-width:0; }
-#heroSections { display:flex; border-bottom:1px solid var(--line); gap:18px; }
-#heroSections button { padding:6px 3px 11px; color:var(--dim); background:none; font-size:14px; font-weight:550; border:0; border-radius:0; border-bottom:2px solid transparent; }
+#heroSections { display:flex; border-bottom:1px solid var(--line); }
+#heroSections button { flex:1; padding:6px 3px 11px; color:var(--dim); background:none; font-size:14px; font-weight:550; border:0; border-radius:0; border-bottom:2px solid transparent; }
 #heroSections button:hover { color:var(--text); }
 #heroSections button[aria-pressed=true] { color:var(--accent); border-bottom-color:currentColor; }
-.making #genOpts { display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:14px 0; border:0; background:transparent; min-height:266px; }
-.heroField { display:grid; grid-template-columns:38% 1fr; align-items:center; min-height:33px; }
-.heroField label { color:var(--text); }
-.heroChoice { display:flex; align-items:center; background:var(--raise); border-radius:4px; }
-.heroChoice :is(select,button) { min-width:0; padding:0; background:transparent; border:0; height:33px; }
-.heroChoice button { display:grid; width:34px; place-items:center; color:var(--dim); }
-.heroChoice button:hover { color:var(--accent); background:#ffffff0a; }
-.heroChoice select { flex:1; appearance:none; text-align:center; text-align-last:center; text-transform:capitalize; cursor:pointer; }
+.making #genOpts { display:grid; grid-auto-rows:1fr; gap:8px; padding:14px 0; border:0; background:transparent; min-height:284px; }
+.heroField { display:grid; grid-template-columns:34% minmax(0,1fr); align-items:center; }
+.heroField label { color:#c6cbd7; }
+.heroChoice { display:flex; align-items:center; background:var(--raise); border-radius:5px; }
+.heroChoice :is(select,button) { min-width:0; padding:0; background:transparent; border:0; height:36px; }
+.heroChoice button { display:grid; width:36px; place-items:center; color:#c6cbd7; }
+.heroChoice button:hover { color:var(--accent); background:#ffffff0d; }
+.heroChoice select { flex:1; appearance:none; text-align:center; text-align-last:center; text-transform:capitalize; cursor:pointer; font-weight:500; border-inline:1px solid #414550; border-radius:0; }
 .heroChoice select:hover { color:var(--accent); }
-.making #genOpts input[type=color] { width:100%; height:33px; border:none; border-radius:3px; }
+.making #genOpts input[type=color] { width:100%; height:36px; border:1px solid #ffffff30; border-radius:4px; }
+.making #genOpts input[type=color]:hover { border-color:var(--text); }
+.making #genOpts input[type=color]::-webkit-color-swatch-wrapper { padding:0; }
+.making #genOpts input[type=color]::-webkit-color-swatch { border:0; border-radius:3px; }
 .heroColour { display:grid; grid-template-columns:1fr 9ch; gap:10px; align-items:center; font:12px ui-monospace,Menlo,monospace; color:var(--dim); }
-#heroMix { align-self:flex-start; margin-top:auto; }
+#heroMix { align-self:stretch; margin:auto 0 5px; min-height:36px; }
 .making #genEnd { border-top:1px solid var(--line); gap:10px; }
 #heroName { margin-right:auto; min-width:0; }
 #heroName input { width:min(18vw,190px); color:var(--text); }
 .making #genEnd :is(button,input) { min-height:34px; padding:5px 12px; }
 #heroOpen { font-weight:600; }
+#heroOpen svg { width:16px; height:16px; stroke-width:1.6; }
+@media (max-width:900px), (max-height:700px) {
+  #heroLooks button::before { width:64px; height:54px; background-size:auto 64px; background-position:var(--offset) -5px; }
+  #genRandom svg { margin:14px 0; }
+  #heroRoster button { flex-basis:66px; }
+  #gen.making #genFree { gap:12px 16px; padding:12px 16px; }
+  .making #genHeading, .making #genEnd { padding:10px 16px; }
+  .making #genOpts { min-height:260px; gap:6px; padding:10px 0; }
+  .heroChoice :is(select,button), .making #genOpts input[type=color] { height:35px; }
+}
 @media (max-width:760px) {
   #gen.making #genFree { grid-template-columns:minmax(0,1fr); grid-template-areas:"roster" "stage" "options"; padding:10px 14px; gap:12px; }
   .making #genHeading, .making #genEnd { padding:10px 14px; }
   .making #heroStage { flex:none; min-height:0; height:clamp(156px,min(54vw,30vh),290px); }
   .making #genPreview { gap:7px; }
   .making #genOpts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); min-height:0; gap:7px 15px; }
-  #heroRoster { gap:8px; }
+  #heroRoster #genRandom { min-width:44px; align-content:center; padding:0; }
   #genRandom span, .making #genMadeNote:not(.error) { display:none; }
-  #heroLooks button { flex-basis:65px; }
-  #heroSections { justify-content:space-around; gap:4px; }
+  .heroField { grid-template-columns:minmax(79px,34%) minmax(0,1fr); }
+  .heroChoice button { width:30px; }
+  .making #heroMix { margin:0; }
+  .making #genControls { min-height:36px; }
+  #heroScrub { height:36px; }
 }
 @media (max-width:570px) {
   .making #genOpts { grid-template-columns:1fr; }
-  .making #genHeading .tabs { font-size:12px; }
+  .making #genHeading .tabs { font-size:12px; flex:1 0 100%; }
+  .making #genHeading .tabs button { flex:1; min-height:30px; }
+  #heroLooks { gap:2px; }
+  #heroRoster button { flex-basis:max(66px,22%); }
+  .heroChoice button { width:38px; }
   .making #genHeading { justify-content:space-between; }
   .making #genHeading .grow { display:none; }
   .making #genEnd { gap:6px; }
@@ -317,7 +359,10 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
         <div id="genControls">
           <button class="heroOnly" id="heroPlay" title="Pause" aria-label="Pause"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10m6-10v10" stroke-width="3"/></svg></button>
           <label hidden>Loop <select id="genLoop"></select></label>
-          <input class="heroOnly" id="heroFrame" type="range" aria-label="Animation frame" min="1" value="1">
+          <div class="heroOnly" id="heroScrub">
+            <div id="heroPoses" aria-hidden="true"></div>
+            <input id="heroFrame" type="range" aria-label="Animation frame" title="Scrub to pause on a frame" min="1" value="1">
+          </div>
           <span class="heroOnly" id="heroCount"></span>
         </div>
         <p class="hint" id="genMadeNote" role="status"></p>
@@ -345,7 +390,7 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
   <div class="row end" id="genEnd">
     <label class="heroOnly" id="heroName">Name</label>
     <button data-do="genClose">Close</button>
-    <button id="heroOpen" class="heroOnly primary" disabled>Open in editor</button>
+    <button id="heroOpen" class="heroOnly primary withIcon" disabled>Open in editor<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12m-5-5 5 5-5 5"/></svg></button>
   </div>
 </dialog>
 <input type="file" id="file" accept=".json,.hex,.gpl,image/*" hidden>
