@@ -20,7 +20,7 @@ node test.js                                            # tests
 
 ## Editor
 
-**Generate → Hero Maker** starts with a Knight, Ranger, Oracle or Reaver. Mix parts, randomise equipment or shuffle colours. Pick a loop to preview, then click the hero to edit its layers. Save the project to keep the layers, or export a flattened sprite sheet or GIF.
+**Generate → Hero Maker** offers seven starting looks. Choose **compact** for a tiny character or **classic** for taller proportions. Shuffle appearance, gear or colours separately without changing the build. Pick a loop to preview any of 11 moves, then click the hero to edit its 10 layers. Save the project to keep the layers, or export a flattened sprite sheet or GIF. Both builds use 64×64 frames.
 
 **Generate → Samurai (Ronin)** draws a 120×84 fighter with a silver topknot and pleated hakama. Change the hair, robe, trousers, sash and skin colours independently.
 

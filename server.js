@@ -4,7 +4,7 @@
 // Run: node server.js   then open the address it prints. Generating needs OPENROUTER_API_KEY in the environment.
 // PORT picks another port, IMAGE_MODEL another model from https://openrouter.ai/api/v1/images/models. Needs Node 20.15+.
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
-const { STILL, picture } = require('./gen.js'); // the model choice and the one place that talks to OpenRouter
+const { STILL, picture, png } = require('./gen.js'); // the model choice and the one place that talks to OpenRouter
 const Core = require('./core.js'), Presets = require('./presets.js');
 const JS = 'text/javascript; charset=utf-8', PAGES = { 'index.html': 'text/html; charset=utf-8', 'core.js': JS, 'presets.js': JS, 'app.js': JS, 'level.js': JS }; // nothing else in this folder is served
 const fail = (status, message) => Object.assign(new Error(message), { status });
@@ -39,6 +39,18 @@ async function script(req) { // a sprite script draws the sprites: free, and not
   try { return { sprites: (await require('./forge.js').script(file, d.set)).map(Core.serialize) }; } catch (err) { throw fail(400, err.message); } // an option the script cannot draw
 }
 
+// Draw the starter strip with the same poses and colours as the generator.
+let portraits;
+function heroLooks() {
+  const maker = Presets.scripts['Hero Maker'], looks = Object.values(maker.looks);
+  const w = looks.length * 32, strip = new Uint32Array(w * 32);
+  looks.forEach((look, i) => {
+    const d = require('./' + maker.file)(require('./draw.js'), look, true);
+    Core.blit(strip, w, 32, Core.composite(d.frames[0], d.layers, 64, 64), 64, 64, i * 32 - 16, -30);
+  });
+  return png(strip, w, 32);
+}
+
 const server = http.createServer(async (req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }); res.end(body); };
   try {
@@ -47,6 +59,7 @@ const server = http.createServer(async (req, res) => {
     const name = new URL(req.url, 'http://x').pathname.slice(1) || 'index.html';
     if (req.method === 'POST' && name === 'api/generate') return send(200, 'application/json', JSON.stringify(await generate(req)));
     if (req.method === 'POST' && name === 'api/script') return send(200, 'application/json', JSON.stringify(await script(req)));
+    if (req.method === 'GET' && name === 'heroes.png') return send(200, 'image/png', portraits ??= heroLooks());
     if (req.method !== 'GET' || !Object.hasOwn(PAGES, name)) throw fail(404, 'not found');
     send(200, PAGES[name], fs.readFileSync(path.join(__dirname, name)));
   } catch (err) { send(err.status || 500, 'application/json', JSON.stringify({ error: err.message })); }

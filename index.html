@@ -119,18 +119,20 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
 #genFree .row label { justify-content:flex-start; }
 #genFree { overflow:auto; }
 #genMade { flex-shrink:0; }
-#heroLooks { display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-#heroLooks span { color:var(--dim); margin-right:4px; }
+#heroLooks { display:grid; grid-template-columns:repeat(7,minmax(66px,1fr)); gap:6px; overflow:auto; }
+#heroLooks button { display:grid; justify-items:center; padding:0 0 5px; font-size:12px; }
+#heroLooks button::before { content:""; width:64px; height:58px; background:url(heroes.png) var(--offset) -3px / auto 64px no-repeat; image-rendering:pixelated; }
+#heroShuffle { display:flex; flex-wrap:wrap; gap:6px; }
 #genFree.maker { display:grid; grid-template-columns:minmax(325px,1fr) minmax(300px,1.1fr); align-items:start; }
 .maker > :not(#genOpts,#genMade) { grid-column:1 / -1; }
-.maker #genOpts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; gap:10px 14px; align-self:stretch; }
+.maker #genOpts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:12px; gap:7px 14px; align-self:stretch; }
 .maker #genOpts label { justify-content:space-between; text-transform:capitalize; }
 .maker #genOpts :is(select,input[type=text]) { width:60%; min-width:0; color:var(--text); text-transform:none; }
 .maker #genOpts input[type=color] { width:60%; height:25px; }
 .maker #genOpts label:nth-last-child(6), .maker #genOpts label:nth-last-child(5) { padding-top:10px; border-top:1px solid var(--line); }
 .maker #genMade { align-self:stretch; }
 .maker #genMade button { grid-template-rows:1fr auto; }
-.maker #genMade button:only-child canvas { height:320px; }
+.maker #genMade button:only-child canvas { height:288px; image-rendering:pixelated; }
 @media (max-width:740px) { #genFree.maker { grid-template-columns:1fr; } .maker #genMade { grid-row:4; } }
 </style>
 </head>
@@ -224,9 +226,9 @@ dialog .row { flex-direction:row-reverse; margin-top:4px; }
     <div class="tabs" role="group" aria-label="How to make it"><button data-do="genFree" id="tabFree" aria-pressed="true">Sprite scripts · free</button><button data-do="genPaid" id="tabPaid" aria-pressed="false">Image model · paid</button></div>
   </div>
   <section id="genFree">
-    <div class="row"><label>Make <select id="genScript"></select></label><button data-do="genShuffle" id="genShuffle" title="New colours picked from the AAP-64 palette">Shuffle colours</button><button id="genRandom" hidden>Randomise hero</button></div>
+    <div class="row"><label>Make <select id="genScript"></select></label><div id="heroShuffle" hidden><button id="genRandom">Randomise hero</button><button id="genAppearance">Shuffle look</button><button id="genGear">Shuffle gear</button></div><button data-do="genShuffle" id="genShuffle" title="New colours picked from the AAP-64 palette">Shuffle colours</button></div>
     <p class="hint" id="genAbout"></p>
-    <div id="heroLooks" hidden></div>
+    <div id="heroLooks" role="group" aria-label="Starter heroes" hidden></div>
     <div id="genOpts"></div>
     <div id="genMade" class="grid"></div>
     <div class="row">

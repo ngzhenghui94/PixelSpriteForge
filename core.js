@@ -468,7 +468,13 @@ const Core = (() => {
   const sheetData = (doc, s, image) => ({ image, columns: s.cols, rows: s.rows, anchor: doc.anchor, frames: s.frames.map((r, i) => ({ ...r, duration: doc.durations[i] })), tags: doc.tags });
 
   const MAX = 512, PALETTE_MAX = 256; // largest canvas side, most colours in a palette
-  const b64 = px => { const u = new Uint8Array(px.buffer); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  function b64(px) {
+    const u = new Uint8Array(px.buffer, px.byteOffset, px.byteLength);
+    if (u.toBase64) return u.toBase64();
+    let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
   const serialize = doc => JSON.stringify({ app: 'Pixel Sprite Forge', version: 2, ...doc, frames: doc.frames.map(f => f.map(b64)) });
   function parseProject(text) { // project files and localStorage are untrusted: check every size before using it
     const d = JSON.parse(text), bad = () => { throw new Error('not a Pixel Sprite Forge project'); };
@@ -478,7 +484,19 @@ const Core = (() => {
       layers: d.layers.map((l, i) => ({ name: String(l?.name ?? `Layer ${i + 1}`).slice(0, 40), visible: l?.visible !== false, opacity: Number.isFinite(l?.opacity) ? Math.max(0, Math.min(1, l.opacity)) : 1 })),
       frames: d.frames.map(f => {
         if (!Array.isArray(f) || f.length !== d.layers.length) bad();
-        return f.map(s => { const px = new Uint32Array(Uint8Array.from(atob(s), ch => ch.charCodeAt(0)).buffer); if (px.length !== d.w * d.h) bad(); return px; });
+        return f.map(s => {
+          if (typeof s !== 'string') bad();
+          if (Uint8Array.fromBase64) {
+            const bytes = Uint8Array.fromBase64(s);
+            if (bytes.length !== d.w * d.h * 4) bad();
+            return new Uint32Array(bytes.buffer);
+          }
+          const raw = atob(s);
+          if (raw.length !== d.w * d.h * 4) bad();
+          const bytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+          return new Uint32Array(bytes.buffer);
+        });
       }),
       palette: Array.isArray(d.palette) ? d.palette.filter(c => /^#[0-9a-f]{6}$/i.test(c)).slice(0, PALETTE_MAX) : null, // null: caller picks a default
       ...(int(d.anchor?.x, 0, d.w) && int(d.anchor?.y, 0, d.h) && { anchor: { x: d.anchor.x, y: d.anchor.y } }),
