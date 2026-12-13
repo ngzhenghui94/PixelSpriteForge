@@ -6,7 +6,7 @@
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const { STILL, picture, png } = require('./gen.js'); // the model choice and the one place that talks to OpenRouter
 const Core = require('./core.js'), Presets = require('./presets.js');
-const JS = 'text/javascript; charset=utf-8', PAGES = { 'index.html': 'text/html; charset=utf-8', 'core.js': JS, 'presets.js': JS, 'app.js': JS, 'level.js': JS }; // nothing else in this folder is served
+const JS = 'text/javascript; charset=utf-8', PAGES = { 'index.html': 'text/html; charset=utf-8', 'core.js': JS, 'presets.js': JS, 'app.js': JS, 'level.js': JS, 'hero-stage.png': 'image/png' }; // nothing else in this folder is served
 const fail = (status, message) => Object.assign(new Error(message), { status });
 let hosts = [];
 

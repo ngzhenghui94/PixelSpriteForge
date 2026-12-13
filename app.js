@@ -475,8 +475,57 @@ const POST = body => ({ method: 'POST', headers: { 'Content-Type': 'application/
 // opened as a file, or served by something other than server.js: there is nobody to ask
 const genError = err => err instanceof TypeError || err instanceof SyntaxError ? 'the generator needs the local server. Run "node server.js" in the project folder and open the address it prints.' : err.message;
 const isColour = v => /^#[0-9a-f]{6}$/i.test(v);
+let heroPaused = false, heroPosition = 0;
+function makerLayout() {
+  const active = !$('genFree').hidden && !!Presets.scripts[$('genScript').value].looks;
+  if (active === $('gen').classList.contains('making')) return;
+  $('gen').classList.toggle('making', active);
+  $('genTitle').textContent = active ? 'Hero Maker' : 'Generate a sprite';
+  const focused = document.activeElement === $('genScript');
+  $(active ? 'genHeading' : 'genSetup').prepend($('genChooser'));
+  if (focused) $('genScript').focus();
+  if (active) $('heroName').after($('genMadeNote'));
+  else $('genControls').after($('genMadeNote'));
+}
+function heroField(key, input) {
+  const row = el('div', { className: 'heroField' });
+  const title = ({ kind: 'Species', style: 'Hairstyle', crown: 'Headwear', face: 'Face detail', back: 'Back item' })[key] || cap(key);
+  input.id = `hero-${key}`;
+  const colour = input.type === 'color';
+  row.dataset.section = colour ? 'Colours' : ['build', 'kind', 'ears', 'style', 'face'].includes(key) ? 'Appearance' : 'Gear';
+  const control = el('div', { className: colour ? 'heroColour' : 'heroChoice' });
+  row.append(el('label', { textContent: title, htmlFor: input.id }), control);
+  if (colour) {
+    control.append(input, el('span'));
+  } else {
+    function arrow(delta) {
+      const button = el('button', { ariaLabel: `${delta < 0 ? 'Previous' : 'Next'} ${title.toLowerCase()}`, onclick() {
+        input.selectedIndex = (input.selectedIndex + delta + input.length) % input.length;
+        genBuild();
+      } });
+      button.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${delta < 0 ? 'M10 4 6 8l4 4' : 'M6 4l4 4-4 4'}"/></svg>`;
+      return button;
+    }
+    control.append(arrow(-1), input, arrow(1));
+  }
+  return row;
+}
+function heroSection(selected) {
+  for (const button of $('heroSections').children) button.setAttribute('aria-pressed', button === selected);
+  for (const row of $('genOpts').children) row.hidden = row.dataset.section !== selected.textContent;
+  $('heroMix').lastElementChild.textContent = `Shuffle ${selected.textContent.toLowerCase()}`;
+}
 function genFields() { // one control per option of the chosen script; what kind follows from the option's starting value
   const s = Presets.scripts[$('genScript').value];
+  makerLayout();
+  clearTimeout(genTimer);
+  genMade = [];
+  $('genMade').replaceChildren();
+  $('genMade').removeAttribute('aria-busy');
+  $('genMadeNote').textContent = '';
+  $('heroCount').textContent = '';
+  $('heroPlay').disabled = $('heroFrame').disabled = true;
+  $('heroName').replaceChildren('Name');
   $('genLoop').replaceChildren();
   $('genAbout').textContent = s.about;
   $('genOpts').replaceChildren(...Object.entries(s.options).map(([key, v]) => {
@@ -484,14 +533,21 @@ function genFields() { // one control per option of the chosen script; what kind
     const input = list ? el('select') : typeof v === 'boolean' ? el('input', { type: 'checkbox', checked: v }) : isColour(v) ? el('input', { type: 'color', value: v })
       : text ? el('input', { type: 'text', value: v, maxLength: 200 }) : el('input', { type: 'number', value: v, min: 1, max: MAX, step: 1 });
     if (list) input.append(...v.map((o, i) => el('option', { value: i, textContent: o === '' ? 'none' : o })));
+    if (s.looks && key === 'name') {
+      input.maxLength = 60;
+      $('heroName').append(input);
+      return '';
+    }
     input.dataset.key = key;
+    if (s.looks) return heroField(key, input);
     const row = el('label', { textContent: key, className: text && v.length > 16 ? 'wide' : '' });
     row.append(input);
     return row;
   }));
-  $('genFree').classList.toggle('maker', !!s.looks);
-  $('heroLooks').hidden = $('heroShuffle').hidden = !s.looks;
   if (s.looks) {
+    heroPosition = 0;
+    setHeroPause(matchMedia('(prefers-reduced-motion: reduce)').matches);
+    heroSection($('heroSections').firstElementChild);
     const fields = $('genOpts').querySelectorAll('[data-key]');
     $('heroLooks').replaceChildren(...Object.entries(s.looks).map(([name, look], i) => {
       const button = el('button', { textContent: name, onclick() {
@@ -506,18 +562,15 @@ function genFields() { // one control per option of the chosen script; what kind
       button.style.setProperty('--offset', `${-64 * i}px`);
       return button;
     }));
-    const appearance = ['kind', 'ears', 'style', 'face'];
-    function shuffle(group) {
+    function shuffle(all) {
       for (const field of fields) {
-        const key = field.dataset.key;
-        if (!field.options || key === 'build' || (group && (appearance.includes(key) ? 'look' : 'gear') !== group)) continue;
+        if (!field.options || field.dataset.key === 'build' || (!all && field.closest('.heroField').hidden)) continue;
         field.selectedIndex = (field.selectedIndex + 1 + Math.floor(Math.random() * (field.options.length - 1))) % field.options.length;
       }
       genBuild();
     }
-    $('genRandom').onclick = () => shuffle();
-    $('genAppearance').onclick = () => shuffle('look');
-    $('genGear').onclick = () => shuffle('gear');
+    $('genRandom').onclick = () => shuffle(true);
+    $('heroMix').onclick = () => $('genOpts').querySelector('.heroField:not([hidden]) input[type=color]') ? genShuffle() : shuffle(false);
   }
   $('genShuffle').hidden = !Object.values(s.options).some(isColour);
   genBuild();
@@ -527,13 +580,19 @@ function genShuffle() { // new colours from a palette made to go together; skin 
   for (const i of $('genOpts').querySelectorAll('input[type=color]')) if (i.dataset.key !== 'skin') i.value = pal[Math.random() * pal.length | 0];
   genBuild();
 }
+function heroBusy(busy) {
+  $('heroOpen').disabled = busy;
+  $('genMade').setAttribute('aria-busy', busy);
+  const preview = $('genMade').querySelector('button');
+  if (preview) preview.disabled = busy;
+}
 async function genBuild() {
   clearTimeout(genWait);
   const s = Presets.scripts[$('genScript').value], set = {}, mine = ++genAsked;
   for (const i of $('genOpts').querySelectorAll('[data-key]')) { const v = s.options[i.dataset.key]; set[i.dataset.key] = Array.isArray(v) ? v[i.value] : i.type === 'checkbox' ? i.checked : i.type === 'number' ? +i.value : i.value; }
   if (s.looks) {
-    const preview = $('genMade').querySelector('button');
-    if (preview) preview.disabled = true;
+    heroBusy(true);
+    for (const input of $('genOpts').querySelectorAll('input[type=color]')) input.nextElementSibling.textContent = input.value.toUpperCase();
     const buttons = $('heroLooks').children;
     Object.values(s.looks).forEach((look, i) => buttons[i].setAttribute('aria-pressed', Object.entries(s.options).every(([key, v]) =>
       key === 'build' || key === 'name' || set[key] === (look[key] ?? (Array.isArray(v) ? v[0] : v)))));
@@ -543,29 +602,57 @@ async function genBuild() {
     const r = await fetch('api/script', POST({ file: s.file, set })), d = await r.json();
     if (!r.ok) throw new Error(d.error);
     made = d.sprites.map(parseProject);
-    note = `Click ${made.length > 1 ? 'a sprite' : 'the sprite'} to edit it. Undo restores your previous sprite.`;
+    const first = made[0];
+    note = s.looks ? `${first.w}×${first.h} px · ${first.frames.length} frames · ${first.layers.length} layers`
+      : `Click ${made.length > 1 ? 'a sprite' : 'the sprite'} to edit it. Undo restores your previous sprite.`;
   } catch (err) { note = `Could not draw it: ${genError(err)}`; }
   if (mine !== genAsked) return; // a newer choice is already on its way
+  if (s.looks) {
+    heroBusy(false);
+    $('heroOpen').disabled = $('heroFrame').disabled = $('heroPlay').disabled = !made.length;
+    if (!made.length) $('heroCount').textContent = '';
+  }
+  $('genMadeNote').classList.toggle('error', !made.length);
   genMade = made; $('genMadeNote').textContent = note;
   genShow();
+}
+function setHeroPause(paused) {
+  heroPaused = paused;
+  const play = $('heroPlay');
+  play.title = play.ariaLabel = paused ? 'Play' : 'Pause';
+  play.querySelector('svg').innerHTML = paused ? '<path d="M4 2l10 6-10 6z" fill="currentColor"/>' : '<path d="M5 3v10m6-10v10" stroke-width="3"/>';
+}
+function openHero() {
+  if ($('heroOpen').disabled) return;
+  genMade[0].name = $('heroName').querySelector('input').value.trim() || 'hero';
+  $('gen').close();
+  load(genMade[0]);
 }
 function genShow() {
   clearTimeout(genTimer);
   if (!$('gen').open || $('genFree').hidden) return;
   const loop = $('genLoop'), tags = genMade.length === 1 ? genMade[0].tags : [];
-  const selected = !loop.options.length && $('genFree').classList.contains('maker') ? 'idle' : loop.value;
+  const maker = $('gen').classList.contains('making');
+  const selected = !loop.options.length && maker ? 'idle' : loop.value;
   loop.parentElement.hidden = !tags.length;
   loop.replaceChildren(el('option', { value: '', textContent: 'All frames' }), ...tags.map(t => el('option', { value: t.name, textContent: t.name })));
   const tag = tags.find(t => t.name === selected);
   if (tag) loop.value = selected;
   const seq = tag && Core.tagFrames(tag);
   const cells = genMade.map(d => {
-    const maker = $('genFree').classList.contains('maker'), compact = maker && d.anchor.x === 32;
+    const compact = maker && d.anchor.x === 32;
     const c = el('canvas', { width: compact ? 40 : d.w, height: compact ? 36 : d.h }), b = el('button', { title: 'Open in the editor' });
-    const details = maker ? ` · ${d.layers.length} layers` : '';
-    b.append(c, el('small', { textContent: `${d.name} · ${d.w}×${d.h} · ${d.frames.length} frame${d.frames.length > 1 ? 's' : ''}${details}` }));
-    b.onclick = () => { $('gen').close(); load(d); };
-    return { d, b, ctx: c.getContext('2d'), k: 0, wait: 0, x: compact ? -14 : 0, y: compact ? -26 : 0 };
+    b.append(c);
+    if (maker) {
+      b.disabled = $('heroOpen').disabled;
+      b.onclick = openHero;
+      $('heroFrame').max = seq ? seq.length : d.frames.length;
+      heroPosition = Math.min(heroPosition, +$('heroFrame').max - 1);
+    } else {
+      b.append(el('small', { textContent: `${d.name} · ${d.w}×${d.h} · ${d.frames.length} frame${d.frames.length > 1 ? 's' : ''}` }));
+      b.onclick = () => { $('gen').close(); load(d); };
+    }
+    return { d, b, ctx: c.getContext('2d'), k: maker ? heroPosition : 0, wait: 0, x: compact ? -14 : 0, y: compact ? -26 : 0 };
   });
   $('genMade').replaceChildren(...cells.map(c => c.b));
   // Wake at the next frame boundary, so a short impact frame doesn't last an extra timer tick.
@@ -575,18 +662,38 @@ function genShow() {
       const { d } = c;
       if ((c.wait -= elapsed) <= 0) {
         const frame = seq ? seq[c.k] : c.k, n = seq ? seq.length : d.frames.length;
+        if (maker) {
+          heroPosition = c.k;
+          $('heroFrame').value = c.k + 1;
+          $('heroCount').textContent = `${c.k + 1} / ${n}`;
+        }
         c.k = (c.k + 1) % n;
-        c.wait = n > 1 ? d.durations[frame] : Infinity;
+        c.wait = n > 1 && !(maker && heroPaused) ? d.durations[frame] : Infinity;
         c.ctx.putImageData(new ImageData(new Uint8ClampedArray(Core.composite(d.frames[frame], d.layers, d.w, d.h).buffer), d.w, d.h), c.x, c.y);
       }
       next = Math.min(next, c.wait);
     }
     if (next < Infinity) genTimer = setTimeout(tick, next, next);
   }
+  if (maker && cells.length) {
+    const replay = () => {
+      clearTimeout(genTimer);
+      cells[0].k = heroPosition;
+      cells[0].wait = 0;
+      tick(0);
+    };
+    $('heroPlay').onclick = () => { setHeroPause(!heroPaused); replay(); };
+    $('heroFrame').oninput = e => {
+      heroPosition = +e.target.value - 1;
+      if (!heroPaused) setHeroPause(true);
+      replay();
+    };
+  }
   tick(0);
 }
 function genTab(paid) {
   $('genFree').hidden = paid; $('genPaid').hidden = !paid;
+  makerLayout();
   $('tabFree').setAttribute('aria-pressed', !paid); $('tabPaid').setAttribute('aria-pressed', paid);
   if (paid) clearTimeout(genTimer); else genShow();
 }
@@ -823,10 +930,24 @@ options('genPalette', Object.keys(Presets.palettes), paletteLabel);
 options('genScript', Object.keys(Presets.scripts));
 $('genScript').onchange = genFields;
 // a colour, a tick or a list redraws at once; a text box waits until it is finished
-const genSoon = () => { clearTimeout(genWait); genWait = setTimeout(genBuild, 120); };
+const genSoon = () => {
+  if ($('gen').classList.contains('making')) {
+    ++genAsked;
+    heroBusy(true);
+  }
+  clearTimeout(genWait);
+  genWait = setTimeout(genBuild, 120);
+};
 $('genOpts').addEventListener('input', e => { if (e.target.type !== 'text') genSoon(); });
 $('genOpts').addEventListener('change', e => { if (e.target.type === 'text') genSoon(); });
-$('genLoop').onchange = genShow;
+$('genLoop').onchange = () => { heroPosition = 0; genShow(); };
+for (const button of $('heroSections').children) button.onclick = () => heroSection(button);
+$('heroOpen').onclick = openHero;
+$('heroBackdrop').onclick = () => {
+  const grid = $('heroStage').classList.toggle('checker');
+  $('heroBackdrop').setAttribute('aria-pressed', grid);
+  $('heroBackdrop').title = grid ? 'Show landscape' : 'Show transparency grid';
+};
 $('gen').addEventListener('close', () => clearTimeout(genTimer));
 $('genSubject').onchange = genPreset;
 $('genSize').onchange = $('genPalette').onchange = $('genCut').onchange = genDraw;

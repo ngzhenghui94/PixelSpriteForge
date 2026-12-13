@@ -7,7 +7,7 @@ APP="build/Pixel Sprite Forge.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 swiftc -O -swift-version 5 macos.swift -o "$APP/Contents/MacOS/PixelSpriteForge"
-cp index.html core.js presets.js app.js level.js server.js gen.js "$APP/Contents/Resources/"
+cp index.html core.js presets.js app.js level.js server.js gen.js hero-stage.png "$APP/Contents/Resources/"
 # the free generator: forge.js runs the sprite scripts with the drawing kit
 cp forge.js draw.js rig.js world.js ui.js "$APP/Contents/Resources/"
 mkdir -p "$APP/Contents/Resources/sprites/examples"
